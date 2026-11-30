@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>接待ホール！ — ブラウザで遊べる接待ゴルフ｜開発中のりゃまさん</title>
+<meta name="description" content="きみはゴルフ場の「穴」。取引先や社長のボールは入れて、平社員のボールはよける、ブラウザで遊べる無料の接待ゴルフゲーム。">
+<meta name="theme-color" content="#072a14">
+<link rel="icon" href="../../img/avatar.png">
+<link rel="canonical" href="https://11amawip.github.io/play/settai-hole/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://11amawip.github.io/play/settai-hole/">
+<meta property="og:title" content="接待ホール！ — ブラウザで遊べる接待ゴルフ">
+<meta property="og:description" content="きみはゴルフ場の「穴」。えらい人のボールだけ入れてあげよう。">
+<meta property="og:image" content="https://11amawip.github.io/img/play-settai.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@11amawip">
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;height:100%;background:#072a14;overflow:hidden;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    font-family:'Mochiy Pop One','Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif}
+  #wrap{position:relative;height:100%;max-width:520px;margin:0 auto;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  .ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(4,28,13,.86);color:#fff;text-align:center;padding:20px;box-sizing:border-box;gap:14px}
+  .ov.hide{display:none}
+  h1{margin:0;font-size:44px;line-height:1.1;color:#ffd23f;text-shadow:0 4px 0 #a35a00,0 8px 18px rgba(0,0,0,.5);font-weight:400}
+  h1 small{display:block;font-size:15px;color:#fff;text-shadow:none;margin-bottom:8px;letter-spacing:.1em}
+  .rules{display:grid;gap:10px;width:100%;max-width:330px}
+  .rule{border-radius:16px;padding:12px 14px;font-size:14px;line-height:1.5;text-align:left;display:flex;gap:12px;align-items:center}
+  .rule.ok{background:#1c6b35;border:2px solid #ffd23f}
+  .rule.ng{background:#4a1f1f;border:2px solid #ff6b6b}
+  .rule b{font-size:26px;font-weight:400;flex:none}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+  .chip{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;
+    font-size:14px;color:#222;box-shadow:inset -4px -5px 6px rgba(0,0,0,.28),inset 3px 3px 4px rgba(255,255,255,.6)}
+  .tip{font-size:12px;opacity:.8;line-height:1.6}
+  button{font:inherit;font-size:22px;color:#3b2500;background:#ffd23f;border:0;border-radius:999px;
+    padding:14px 44px;box-shadow:0 6px 0 #a35a00;cursor:pointer}
+  button:active{transform:translateY(4px);box-shadow:0 2px 0 #a35a00}
+  .modes{display:grid;gap:12px;width:100%;max-width:330px}
+  .modes button{font-size:19px;padding:12px 10px;width:100%}
+  .modes button small{display:block;font-size:11px;opacity:.75;margin-top:2px}
+  button.alt{background:#7fe3ff;color:#06324a;box-shadow:0 6px 0 #1668a8}
+  button.alt:active{box-shadow:0 2px 0 #1668a8}
+  button.sub{font-size:14px;padding:9px 24px;background:transparent;color:#fff;box-shadow:none;border:2px solid rgba(255,255,255,.5)}
+  button.sub:active{box-shadow:none}
+  .seg{display:flex;width:100%;max-width:330px;border-radius:999px;overflow:hidden;border:2px solid rgba(255,255,255,.6);box-sizing:border-box}
+  .seg button{flex:1;font-size:12px;padding:9px 4px;border-radius:0;background:transparent;color:#fff;box-shadow:none}
+  .seg button.on{background:#fff;color:#0b3d1e}
+  .seg button:active{transform:none;box-shadow:none}
+  #rank{font-size:34px;color:#ffd23f;text-shadow:0 3px 0 #a35a00}
+  #res{font-size:16px;line-height:1.9}
+  #res span{color:#ffd23f;font-size:24px}
+  a.home{color:#fff;opacity:.75;font-size:12px;text-decoration:underline;padding:8px}
+  #quote{font-size:14px;opacity:.9}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="c"></canvas>
+
+  <div class="ov" id="title">
+    <h1><small>きみはゴルフ場の「穴」だ</small>接待ホール！</h1>
+    <div class="rules">
+      <div class="rule ok"><b>⭕</b><div>取引先とえらい人のボールは<br>ぜんぶ入れてあげる
+        <div class="chips"><span class="chip" style="background:#5ec8ff">取</span><span class="chip" style="background:#ffd23f">社</span><span class="chip" style="background:#c79bff">専</span><span class="chip" style="background:#ff7b7b">部</span><span class="chip" style="background:#ffa94d">課</span><span class="chip" style="background:linear-gradient(135deg,#f6f,#6ff,#ff6)">会</span></div></div></div>
+      <div class="rule ng"><b>❌</b><div>平社員のボールは<br>ぜったい入れない
+        <div class="chips"><span class="chip" style="background:#f2f2f2">平</span><span class="chip" style="background:#9be564">新</span></div></div></div>
+    </div>
+    <div class="tip">なぞって穴を動かす／空から来る球は着地点の印に注目</div>
+    <div class="seg" id="course"><button data-c="mix" class="on">フェアウェイ＋グリーン</button><button data-c="green">全面グリーン</button></div>
+    <div class="modes">
+      <button id="startE">エンドレス接待<small>ごきげんが0になるまで続く</small></button>
+      <button id="startT" class="alt">60秒タイムアタック<small>ミスすると残り時間が減る</small></button>
+    </div>
+    <a class="home" href="../../">← 開発中のりゃまさんのページへ</a>
+  </div>
+
+  <div class="ov hide" id="over">
+    <div style="font-size:18px" id="overHead">本日の接待 終了</div>
+    <div id="rank"></div>
+    <div id="quote"></div>
+    <div id="res"></div>
+    <button id="retry">もう1ラウンド</button>
+    <button id="back" class="sub">モード変更</button>
+  </div>
+</div>
+
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const FONT = "'Mochiy Pop One','Hiragino Maru Gothic ProN','Hiragino Sans',system-ui,sans-serif";
+let W = 360, H = 640, DPR = 1;
+
+/* ---------- camera: a long green seen from behind, tilted ---------- */
+const K = 2, TILT = .6, FARY = 168;   // far edge is 1/(1+K) as wide as the near edge
+let D = 2600, VY = -140;              // world depth, vanishing-point y
+function cam(){ const sF = 1 / (1 + K); VY = (FARY - H * sF) / (1 - sF); D = (H - VY) * K / TILT; }
+const FW0 = () => W * .08, FW1 = () => W * .92;      // fairway edges
+const S  = y => 1 / (1 + K * (1 - y / D));          // scale at world depth y
+const PX = (x, s) => W / 2 + (x - W / 2) * s;       // screen x
+const PY = s => VY + (H - VY) * s;                  // screen y of the ground
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  const r = cv.getBoundingClientRect();
+  W = Math.max(200, r.width); H = Math.max(300, r.height);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cam();
+}
+window.addEventListener('resize', resize); resize();
+
+const T = {
+  cli:  {name:'取引先', ch:'取', col:'#5ec8ff', hi:'#e2f6ff', edge:'#1668a8', pts:500,  r:25, boss:true, fv:.15, miss:18},
+  sha:  {name:'社長',   ch:'社', col:'#ffd23f', hi:'#fff6c9', edge:'#a36a00', pts:300,  r:26, boss:true, fv:.12, miss:12},
+  bu:   {name:'部長',   ch:'部', col:'#ff7b7b', hi:'#ffe0e0', edge:'#9c1f1f', pts:100,  r:23, boss:true, fv:.07, miss:10},
+  sen:  {name:'専務',   ch:'専', col:'#c79bff', hi:'#f1e6ff', edge:'#5b2fa8', pts:200,  r:25, boss:true, fv:.10, miss:12},
+  ka:   {name:'課長',   ch:'課', col:'#ffa94d', hi:'#ffe9cf', edge:'#a85a00', pts:60,   r:22, boss:true, fv:.05, miss:8},
+  kai:  {name:'会長',   ch:'会', col:'#ffffff', hi:'#ffffff', edge:'#7a3fd0', pts:1000, r:28, boss:true, fv:.40, miss:14, rainbow:true},
+  hira: {name:'平社員', ch:'平', col:'#f2f2f2', hi:'#ffffff', edge:'#7d7d7d', r:21, boss:false},
+  shin: {name:'新人',   ch:'新', col:'#9be564', hi:'#e9ffd6', edge:'#3a7d1e', r:20, boss:false, homing:true}
+};
+const PRAISE = ['ナイスイン！','さすがです！','お見事！','持ってますね〜！','プロですか！？','神パット！','よっ！日本一！'];
+const DEAL   = ['契約成立！','ご発注あざす！','今後ともぜひ！','大型案件ゲット！'];
+const ANGRY  = ['空気読め！','おい平社員！','入れるな！','減給！'];
+
+let state = 'title';
+let hole, balls, sinks, parts, pops, score, combo, maxCombo, mood, fever, feverT, time, spawnT, shake, flash, bossIn, deals;
+let lastFly = 0, glow = 0;
+let mode = 'endless', course = 'mix', timeLeft = 60, lastSec = 60;
+const TIME_LIMIT = 60, BEST_KEY = {endless: 'settai_best', time: 'settai_best_time'}, best = {endless: 0, time: 0};
+try { for (const m in BEST_KEY) best[m] = +localStorage.getItem(BEST_KEY[m]) || 0; } catch(e){}
+
+/* ---------- sound ---------- */
+let ac = null;
+function beep(f, d = .09, type = 'square', v = .05, slide = 0){
+  if (!ac) return;
+  try {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f * slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02);
+  } catch(e){}
+}
+function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
+
+/* ---------- game ---------- */
+function reset(){
+  hole = {x: W/2, y: D * .7, r: 44};
+  balls = []; sinks = []; parts = []; pops = [];
+  score = 0; combo = 0; maxCombo = 0; mood = 100; fever = 0; feverT = 0;
+  time = 0; spawnT = .6; shake = 0; flash = 0; bossIn = 0; deals = 0;
+  timeLeft = TIME_LIMIT; lastSec = TIME_LIMIT; lastFly = 0; glow = 0;
+}
+// a mistake costs mood in endless mode, seconds in time attack
+function hurt(m, sec, x, y){
+  if (mode === 'time'){ if (sec){ timeLeft -= sec; pop(x, y, '−' + sec + '秒', '#ff8a8a', 22); } }
+  else mood -= m;
+}
+function level(){ return Math.min(1, time / (mode === 'time' ? 45 : 75)); }
+function mult(){ return Math.min(5, 1 + Math.floor(combo / 5) * .5) * (feverT > 0 ? 3 : 1); }
+function holeScr(){ const s = S(hole.y); return {s, x: PX(hole.x, s), y: PY(s)}; }
+
+function spawn(){
+  const lv = level();
+  let k; const r = Math.random();
+  if (feverT > 0) k = r < .06 ? 'kai' : r < .28 ? 'cli' : r < .5 ? 'sha' : r < .65 ? 'sen' : r < .85 ? 'bu' : 'ka';
+  else if (time > 10 && r < .02) k = 'kai';
+  else if (time > 15 && r < .07 + lv * .07) k = 'shin';
+  else {
+    const q = Math.random();
+    k = q < .16 ? 'cli' : q < .27 ? 'sha' : q < .35 ? (time > 8 ? 'sen' : 'bu') : q < .51 ? 'bu' : q < .66 ? 'ka'
+      : 'hira';
+  }
+  const wantFly = time > 10 && feverT <= 0 && glow <= 0 && time - lastFly > 5 - lv * 1.5 && !balls.some(b => b.fly) && Math.random() < .12 + lv * .08;
+  if (wantFly && !T[k].boss && Math.random() < .6) k = Math.random() < .5 ? 'bu' : 'ka';   // most direct shots are ones you want
+  const t = T[k];
+  const sp = (150 + lv * 190) * (.85 + Math.random() * .4) * (feverT > 0 ? 1.2 : 1) * (D / 640);
+  const nb = {k, t, x: course === 'green' ? 40 + Math.random() * (W - 80) : W * .16 + Math.random() * W * .68, y: 0, z: 240 + Math.random() * 120, vz: 0, air: true,
+    vx: (Math.random() - .5) * (60 + lv * 160), vy: sp, r: t.r, minD: 1e9, ph: Math.random() * 6};
+  if (wantFly){
+    lastFly = time;
+    // a shot that flies straight at the green: be under it when it lands
+    const g = green(), a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * .8;
+    nb.tx = course === 'green' ? W * (.15 + Math.random() * .7) : g.cx + (g.rx - 44) * q * Math.cos(a);
+    nb.ty = course === 'green' ? D * (.45 + Math.random() * .45) : g.cy + (g.ry - 44) * q * Math.sin(a);
+    nb.T = 1.5 + Math.random() * .5; nb.ft = 0; nb.fly = true; nb.roll = sp;
+    nb.z = 0; nb.vz = 1500 * nb.T / 2; nb.vx = (nb.tx - nb.x) / nb.T; nb.vy = nb.ty / nb.T;
+    beep(1500, .05, 'triangle', .04, .4);
+  }
+  balls.push(nb);
+  beep(2200, .03, 'triangle', .025, .5);
+}
+function pop(x, y, text, col, size = 20){ pops.push({x: Math.max(70, Math.min(W - 70, x)), y, text, col, size, t: 0}); }
+function burst(x, y, col, n, pow = 220){
+  for (let i = 0; i < n; i++){
+    const a = Math.random() * 6.283, s = pow * (.3 + Math.random());
+    parts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, t: 0, life: .5 + Math.random() * .5,
+      col: Array.isArray(col) ? col[i % col.length] : col, sz: 3 + Math.random() * 5});
+  }
+}
+
+function sink(b, hio){
+  sinks.push({b, t: 0});
+  const h = holeScr();
+  if (b.t.boss){
+    combo++; maxCombo = Math.max(maxCombo, combo); bossIn++;
+    if (b.k === 'cli') deals++;
+    const m = mult() * (hio ? 2 : 1), gain = Math.round(b.t.pts * m);
+    score += gain; mood = Math.min(100, mood + (b.k === 'cli' ? 5 : 3));
+    if (feverT <= 0){ fever = Math.min(1, fever + b.t.fv); if (fever >= 1) startFever(); }
+    const cols = b.t.rainbow ? ['#ff6ad5','#6ff','#ff6','#9f6','#fff'] : [b.t.col, '#fff', '#ffe98a'];
+    burst(h.x, h.y, cols, b.k === 'kai' ? 60 : 22 + Math.min(30, combo));
+    pop(h.x, h.y - 60, '+' + gain, '#fff', 22 + Math.min(14, combo));
+    const say = hio ? 'ホールインワン！！' : b.k === 'kai' ? '会長ォォ！！' : b.k === 'cli' ? DEAL[Math.floor(Math.random() * DEAL.length)] : PRAISE[Math.floor(Math.random() * PRAISE.length)];
+    pop(h.x, h.y - 96, say, hio ? '#fff36b' : b.t.rainbow ? '#ff9cf0' : b.t.col, hio ? 27 : b.k === 'cli' ? 20 : 17);
+    if (hio){ burst(h.x, h.y, ['#fff36b', '#fff', b.t.col], 45, 320); shake = Math.max(shake, 12); [784, 988, 1319].forEach((f, i) => setTimeout(() => beep(f, .14, 'square', .05), 120 + i * 70)); if (feverT <= 0) fever = Math.min(.99, fever + .1); }
+    shake = Math.max(shake, b.k === 'kai' ? 14 : 4 + Math.min(6, combo * .3));
+    const n = Math.min(combo, 24);
+    beep(440 * Math.pow(2, n / 12), .1, 'square', .05);
+    setTimeout(() => beep(660 * Math.pow(2, n / 12), .12, 'square', .04), 60);
+    if (b.k === 'cli') setTimeout(() => beep(1320, .18, 'sine', .06), 130);
+    buzz(12);
+  } else {
+    combo = 0; hurt(22, 3, h.x, h.y - 110); shake = 18; flash = 1;
+    burst(h.x, h.y, ['#ff4d4d', '#333'], 26, 260);
+    pop(h.x, h.y - 70, hio ? 'ホールインワンすな！' : ANGRY[Math.floor(Math.random() * ANGRY.length)], '#ff5c5c', hio ? 22 : 26);
+    beep(160, .35, 'sawtooth', .08, .4); buzz(120);
+  }
+}
+function startFever(){
+  feverT = 8; fever = 1; shake = 16;
+  pop(W/2, H*.42, '接待フィーバー！！', '#fff36b', 30);
+  pop(W/2, H*.42 + 40, '全員昇進 ×3 ＆ 吸い込み', '#fff', 18);
+  for (const b of balls) if (!b.t.boss){
+    b.k = 'bu'; b.t = T.bu; b.r = T.bu.r;
+    const s = S(b.y); burst(PX(b.x, s), PY(s) - b.r * s, ['#fff','#ff7b7b'], 10, 140);
+  }
+  [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, .16, 'square', .06), i * 80));
+  buzz(60);
+}
+function passed(b){
+  const px = PX(b.x, 1);
+  if (b.t.boss){
+    combo = 0; hurt(b.t.miss, b.k === 'cli' ? 2 : 0, px, H - 96); shake = Math.max(shake, b.k === 'cli' ? 12 : 8); flash = Math.max(flash, b.k === 'cli' ? .8 : .5);
+    pop(px, H - 60, b.t.name + (b.k === 'cli' ? '「帰ります」' : '「チッ…」'), b.k === 'cli' ? '#9fdcff' : '#ffb0b0', 17);
+    beep(220, .2, 'triangle', .07, .6);
+  } else if (b.minD < hole.r + 34){
+    const g = Math.round(80 * mult()); score += g;
+    if (feverT <= 0){ fever = Math.min(1, fever + .05); if (fever >= 1) startFever(); }
+    pop(px, H - 70, 'ギリ回避！+' + g, '#7ff0ff', 20);
+    beep(1200, .07, 'sine', .06); setTimeout(() => beep(1600, .09, 'sine', .05), 50);
+  } else score += 10;
+}
+
+function tickFx(dt){
+  for (let i = sinks.length - 1; i >= 0; i--){ sinks[i].t += dt * 4.5; if (sinks[i].t >= 1) sinks.splice(i, 1); }
+  for (let i = parts.length - 1; i >= 0; i--){
+    const p = parts[i]; p.t += dt; p.vy += 620 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.t > p.life) parts.splice(i, 1);
+  }
+  for (let i = pops.length - 1; i >= 0; i--){ pops[i].t += dt; if (pops[i].t > 1) pops.splice(i, 1); }
+  shake *= Math.pow(.002, dt); flash = Math.max(0, flash - dt * 2.5);
+}
+
+function update(dt){
+  time += dt;
+  const lv = level();
+  spawnT -= dt;
+  if (spawnT <= 0){
+    spawn();
+    if (lv > .5 && Math.random() < .25) spawn();
+    spawnT = feverT > 0 ? .24 : (1.05 - lv * .62) * (.7 + Math.random() * .6);
+  }
+  if (feverT > 0){ feverT -= dt; fever = Math.max(0, feverT / 8); if (feverT <= 0){ feverT = 0; fever = 0; spawnT = .45; for (const b of balls) b.suck = true; } }   // leftovers still get pulled in, then a short breather
+  glow = feverT > 0 ? 1 : Math.max(0, glow - dt / 3);              // afterglow: fever fades out over 3 s
+  const ease = glow * glow * (3 - 2 * glow);
+  const hr = hole.r = 44 + 18 * ease;
+  clampHole();
+
+  for (let i = balls.length - 1; i >= 0; i--){
+    const b = balls[i];
+    if (b.fly) b.ft += dt;
+    if (b.air){                                   // tee shot: drops in and bounces
+      b.vz -= 1500 * dt; b.z += b.vz * dt;
+      if (b.z <= 0){
+        b.z = 0;
+        if (b.fly){                               // first touchdown of a direct shot
+          b.fly = false;
+          if (Math.hypot(b.x - hole.x, b.y - hole.y) < hr - 2){ balls.splice(i, 1); sink(b, true); continue; }
+          b.vy = b.roll; b.vx *= .5;
+          const s = S(b.y); burst(PX(b.x, s), PY(s), ['#d8f5c8', '#fff'], 8, 90);
+        }
+        b.vz = -b.vz * .48; if (b.vz < 110){ b.vz = 0; b.air = false; }
+      }
+    }
+    if (b.t.homing && !b.fly){
+      b.vx += Math.sign(hole.x - b.x) * 170 * dt;
+      b.vx = Math.max(-150, Math.min(150, b.vx));
+    }
+    if (feverT > 0 || b.suck){
+      // fever: the cup becomes a magnet and every ball is drawn in
+      const pull = 1 - Math.exp(-5 * dt);
+      b.x += (hole.x - b.x) * pull; b.vx *= Math.exp(-6 * dt);
+      if (b.y < hole.y) b.y += Math.min(hole.y - b.y, b.vy * dt * 1.4 + (hole.y - b.y) * pull * .5);
+      else b.y += (hole.y - b.y) * pull;
+      if (b.air && b.z > 0) b.vz -= 2500 * dt;       // land sooner so it can drop in
+    } else {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (glow > 0 && b.t.boss) b.x += (hole.x - b.x) * (1 - Math.exp(-4 * glow * dt));   // fading pull on the ones you want
+    }
+    const lo = course === 'green' ? b.r : W * .1, hi = course === 'green' ? W - b.r : W * .9;
+    if (b.x < lo){ b.x = lo; b.vx = Math.abs(b.vx); }
+    if (b.x > hi){ b.x = hi; b.vx = -Math.abs(b.vx); }
+    const d = Math.hypot(b.x - hole.x, b.y - hole.y);
+    if (d < b.minD) b.minD = d;
+    if (d < hr - 4 && b.z < 10 && !b.fly){ balls.splice(i, 1); sink(b); continue; }
+    if (b.y > D * 1.04){ balls.splice(i, 1); passed(b); }
+  }
+  tickFx(dt);
+  if (mode === 'time'){
+    timeLeft -= dt;
+    const sec = Math.ceil(timeLeft);
+    if (sec < lastSec){ lastSec = sec; if (sec <= 10 && sec > 0) beep(sec <= 3 ? 1100 : 880, .07, 'sine', .06); }
+    if (timeLeft <= 0){ timeLeft = 0; gameOver(); }
+  } else if (mood <= 0){ mood = 0; gameOver(); }
+}
+
+/* ---------- draw ---------- */
+function quad(x0, x1, y0, y1){
+  const s0 = S(y0), s1 = S(y1);
+  ctx.beginPath(); ctx.moveTo(PX(x0, s0), PY(s0)); ctx.lineTo(PX(x1, s0), PY(s0));
+  ctx.lineTo(PX(x1, s1), PY(s1)); ctx.lineTo(PX(x0, s1), PY(s1)); ctx.closePath();
+}
+function ell(x, y, rx, ry){ ctx.beginPath(); ctx.ellipse(x, y, Math.max(.1, rx), Math.max(.1, ry), 0, 0, 6.283); }
+
+function drawBall(b, wx, wy, z, rScale = 1, a = 1, drop = 0){
+  const s = S(wy), gx = PX(wx, s), gy = PY(s), r = b.r * s * rScale;
+  const cx = gx, cy = gy - r - z * s + drop;
+  ctx.save(); ctx.globalAlpha = a;
+  if (!drop){
+    // target ring on the ground for balls you should catch
+    if (b.t.boss){
+      const pr = 1.5 + Math.sin(time * 9 + b.ph) * .12;
+      ell(gx, gy, r * pr, r * pr * TILT * s);
+      ctx.fillStyle = b.t.rainbow ? `hsl(${(time * 400) % 360},100%,70%)` : b.t.col;
+      ctx.globalAlpha = a * .45; ctx.fill(); ctx.globalAlpha = a;
+    }
+    // shadow
+    const sh = Math.max(.35, 1 - z / 500);
+    ell(gx + r * .25, gy, r * 1.05 * sh, r * 1.05 * sh * TILT * s + .5);
+    ctx.fillStyle = `rgba(0,30,10,${.38 * sh})`; ctx.fill();
+  }
+  // sphere
+  const g = ctx.createRadialGradient(cx - r * .38, cy - r * .42, r * .08, cx, cy, r);
+  if (b.t.rainbow){
+    const h = (time * 300) % 360;
+    g.addColorStop(0, '#fff'); g.addColorStop(.45, `hsl(${h},100%,72%)`); g.addColorStop(1, `hsl(${(h + 140) % 360},90%,45%)`);
+  } else { g.addColorStop(0, '#fff'); g.addColorStop(.3, b.t.hi); g.addColorStop(.72, b.t.col); g.addColorStop(1, b.t.edge); }
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, 6.283); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = Math.max(1, r * .08); ctx.strokeStyle = 'rgba(0,0,0,.28)'; ctx.stroke();
+  if (r > 8){
+    // dimples in a hex pattern; they scroll as the ball rolls toward you
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r * .96, 0, 6.283); ctx.clip();
+    const sp = r * .36, rowH = sp * .86, P = rowH * 2, off = ((wy * s * .9 + z * s) % P + P) % P;
+    ctx.beginPath();
+    for (let j = -6; j <= 5; j++) for (let i = -4; i <= 4; i++){
+      const dx = (i + (j & 1) * .5) * sp, dy = j * rowH + off, d2 = (dx * dx + dy * dy) / (r * r);
+      if (d2 > .88) continue;
+      const k = Math.sqrt(1 - d2), dr = r * .085 * (.45 + .55 * k);       // flatter toward the rim
+      ctx.moveTo(cx + dx + dr, cy + dy); ctx.ellipse(cx + dx, cy + dy, dr, dr * (.6 + .4 * k), 0, 0, 6.283);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fill();
+    ctx.restore();
+    ell(cx - r * .36, cy - r * .42, r * .2, r * .13); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill();   // gloss
+  }
+  if (r > 7){
+    ctx.fillStyle = 'rgba(30,18,0,.9)'; ctx.font = `${Math.round(r * .92)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round'; ctx.lineWidth = r * .16; ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.strokeText(b.t.ch, cx, cy + r * .08);
+    ctx.fillText(b.t.ch, cx, cy + r * .08);
+  }
+  ctx.restore();
+}
+function outlineText(text, x, y, size, col, a = 1){
+  ctx.save(); ctx.globalAlpha = a; ctx.font = `${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(4, size * .22); ctx.strokeStyle = 'rgba(10,30,15,.9)';
+  ctx.strokeText(text, x, y); ctx.fillStyle = col; ctx.fillText(text, x, y); ctx.restore();
+}
+function rr(x, y, w, h, r){
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function bar(x, y, w, h, v, col){
+  ctx.fillStyle = 'rgba(0,0,0,.4)'; rr(x, y, w, h, h / 2); ctx.fill();
+  if (v > .01){ ctx.fillStyle = col; rr(x, y, Math.max(h, w * v), h, h / 2); ctx.fill(); }
+}
+
+function drawCourse(fv, hue){
+  // sky + distant trees
+  const sky = ctx.createLinearGradient(0, 0, 0, FARY);
+  if (fv){ sky.addColorStop(0, `hsl(${hue},80%,35%)`); sky.addColorStop(1, `hsl(${(hue + 60) % 360},90%,70%)`); }
+  else { sky.addColorStop(0, '#4aa8e8'); sky.addColorStop(1, '#cdeeff'); }
+  ctx.fillStyle = sky; ctx.fillRect(-30, -30, W + 60, FARY + 30);
+  // clouds drifting
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  for (let i = 0; i < 3; i++){
+    const cx = ((i * 170 + time * (6 + i * 3)) % (W + 160)) - 80, cy = 96 + i * 14;
+    ell(cx, cy, 30, 9); ctx.fill(); ell(cx + 18, cy - 6, 20, 9); ctx.fill(); ell(cx - 20, cy - 3, 16, 7); ctx.fill();
+  }
+  // far hills
+  ctx.fillStyle = fv ? `hsl(${(hue + 200) % 360},45%,45%)` : '#6fae8c';
+  ctx.beginPath(); ctx.moveTo(-30, FARY);
+  for (let x = -30; x <= W + 30; x += 10) ctx.lineTo(x, FARY - 26 - Math.sin(x * .017 + 1) * 14 - Math.sin(x * .041) * 6);
+  ctx.lineTo(W + 30, FARY); ctx.fill();
+  ctx.fillStyle = fv ? `hsl(${(hue + 120) % 360},50%,22%)` : '#1d5c32';
+  for (let x = -20; x < W + 40; x += 34){
+    const hgt = 14 + ((x * 37) % 17);
+    ctx.beginPath(); ctx.arc(x, FARY + 2, hgt, Math.PI, 0); ctx.fill();
+  }
+  // rough
+  const rg = ctx.createLinearGradient(0, FARY, 0, H);
+  rg.addColorStop(0, fv ? `hsl(${hue},45%,20%)` : '#1b6a35'); rg.addColorStop(1, fv ? `hsl(${hue},45%,14%)` : '#124a25');
+  ctx.fillStyle = rg; ctx.fillRect(-30, FARY, W + 60, H - FARY + 30);
+  if (course === 'green'){
+    // the whole field is one big putting green
+    ctx.fillStyle = fv ? `hsl(${(hue + 40) % 360},60%,30%)` : '#1f7d3b'; quad(-30, W + 30, -D * .03, D * 1.06); ctx.fill();   // collar
+    const tg = ctx.createLinearGradient(0, FARY, 0, H);
+    if (fv){ tg.addColorStop(0, `hsl(${(hue + 40) % 360},90%,72%)`); tg.addColorStop(1, `hsl(${(hue + 40) % 360},85%,56%)`); }
+    else { tg.addColorStop(0, '#b4f2a8'); tg.addColorStop(1, '#78dc86'); }
+    quad(0, W, 0, D * 1.06); ctx.fillStyle = tg; ctx.fill();
+    ctx.save(); quad(0, W, 0, D * 1.06); ctx.clip();
+    ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    const s0 = S(0), s1 = S(D * 1.06);
+    for (let o = -W * 2; o <= W * 3; o += W * .085) for (const dir of [-1, 1]){
+      ctx.moveTo(PX(o - dir * W * .92, s0), PY(s0)); ctx.lineTo(PX(o + dir * W * .92, s1), PY(s1));
+    }
+    ctx.stroke(); ctx.restore();
+  } else {
+    // fringe + striped fairway, with the putting green at its end
+    ctx.fillStyle = fv ? `hsl(${hue},55%,30%)` : '#268a44'; quad(FW0() - 14, FW1() + 14, 0, D * 1.06); ctx.fill();
+    const BW = D / 9;
+    for (let i = 0; i < 10; i++){
+      const y0 = i * BW, y1 = Math.min(D * 1.06, y0 + BW);
+      if (y0 >= y1) break;
+      ctx.fillStyle = fv ? `hsl(${(hue + i * 24) % 360},70%,${i & 1 ? 36 : 31}%)` : (i & 1 ? '#2f9d4d' : '#298f45');
+      quad(FW0(), FW1(), y0, y1); ctx.fill();
+    }
+    for (let c = 0; c < 4; c += 2){ ctx.fillStyle = 'rgba(255,255,255,.07)'; const fw = FW1() - FW0(); quad(FW0() + fw * c / 4, FW0() + fw * (c + 1) / 4, 0, D * 1.06); ctx.fill(); }
+    drawGreen(fv, hue);
+  }
+  drawScenery(fv, hue);
+  // soft light toward the horizon
+  const fog = ctx.createLinearGradient(0, FARY, 0, FARY + (H - FARY) * .45);
+  fog.addColorStop(0, 'rgba(220,255,225,.32)'); fog.addColorStop(1, 'rgba(220,255,225,0)');
+  ctx.fillStyle = fog; ctx.fillRect(-30, FARY, W + 60, (H - FARY) * .45);
+}
+
+// putting green: an oval on the ground where the cup lives
+const green = () => ({cx: W / 2, cy: D * .7, rx: W * .42, ry: D * .2});
+function greenPath(k){
+  const g = green(); ctx.beginPath();
+  for (let i = 0; i <= 72; i++){
+    const a = i / 72 * 6.2832;
+    const m = k * (1 + .035 * (1 - Math.cos(4 * a)));   // symmetric left-right and front-back, slightly squared-off oval
+    const y = g.cy + g.ry * m * Math.sin(a), s = S(y), x = PX(g.cx + g.rx * m * Math.cos(a), s);
+    i ? ctx.lineTo(x, PY(s)) : ctx.moveTo(x, PY(s));
+  }
+  ctx.closePath();
+}
+function drawGreen(fv, hue){
+  const g = green();
+  ctx.save(); ctx.translate(0, 5); greenPath(1.09); ctx.fillStyle = 'rgba(0,35,12,.4)'; ctx.fill(); ctx.restore();   // lip shadow
+  greenPath(1.09); ctx.fillStyle = fv ? `hsl(${(hue + 40) % 360},60%,30%)` : '#1f7d3b'; ctx.fill();               // collar (darker, longer grass)
+  greenPath(1);
+  const tg = ctx.createLinearGradient(0, PY(S(g.cy - g.ry)), 0, PY(S(g.cy + g.ry)));
+  if (fv){ tg.addColorStop(0, `hsl(${(hue + 40) % 360},90%,70%)`); tg.addColorStop(1, `hsl(${(hue + 40) % 360},85%,58%)`); }
+  else { tg.addColorStop(0, '#a8f0a0'); tg.addColorStop(1, '#7fe08a'); }
+  ctx.fillStyle = tg; ctx.fill();                                                                                  // smooth, pale putting surface
+  // diamond cross-cut, only on the green
+  ctx.save(); greenPath(1); ctx.clip();
+  ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.2;
+  const y0 = g.cy - g.ry * 1.3, y1 = g.cy + g.ry * 1.3, s0 = S(y0), s1 = S(y1), step = W * .085;
+  ctx.beginPath();
+  for (let o = -W * 1.6; o <= W * 1.6; o += step) for (const dir of [-1, 1]){
+    ctx.moveTo(PX(g.cx + o - dir * W * .45, s0), PY(s0)); ctx.lineTo(PX(g.cx + o + dir * W * .45, s1), PY(s1));
+  }
+  ctx.stroke(); ctx.restore();
+  greenPath(1); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+}
+// keep the whole cup inside the putting green
+function clampHole(){
+  if (course === 'green'){
+    hole.x = Math.max(hole.r, Math.min(W - hole.r, hole.x)); hole.y = Math.max(D * .4, Math.min(D * .95, hole.y)); return;
+  }
+  const g = green(), rx = g.rx - hole.r, ry = g.ry - hole.r;
+  const ux = (hole.x - g.cx) / rx, uy = (hole.y - g.cy) / ry, q = ux * ux + uy * uy;
+  if (q > 1){ const m = Math.sqrt(q); hole.x = g.cx + (hole.x - g.cx) / m; hole.y = g.cy + (hole.y - g.cy) / m; }
+}
+function gEll(wx, wy, wr, col, deep = 1){
+  const s = S(wy); ell(PX(wx, s), PY(s), wr * s, wr * TILT * s * s * deep); ctx.fillStyle = col; ctx.fill();
+}
+function tree(wx, wy, fv, hue){
+  const s = S(wy), x = PX(wx, s), y = PY(s), h = 170 * s;
+  ell(x + h * .22, y, h * .36, h * .09); ctx.fillStyle = 'rgba(0,25,10,.3)'; ctx.fill();
+  ctx.fillStyle = '#5a3b1e'; ctx.fillRect(x - h * .04, y - h * .42, h * .08, h * .44);
+  ctx.fillStyle = fv ? `hsl(${(hue + 90) % 360},55%,26%)` : '#17592c';
+  ctx.beginPath(); ctx.arc(x, y - h * .62, h * .3, 0, 6.283); ctx.fill();
+  ctx.fillStyle = fv ? `hsl(${(hue + 90) % 360},60%,38%)` : '#2a8a46';
+  ctx.beginPath(); ctx.arc(x - h * .08, y - h * .7, h * .19, 0, 6.283); ctx.fill();
+}
+function drawScenery(fv, hue){
+  const L = -W * .26, R = W * 1.26;
+  // bunkers
+  gEll(L - W * .06, D * .30, W * .21, '#d9c68a', 1.7); gEll(L - W * .05, D * .295, W * .16, '#f4e6b8', 1.6);
+  gEll(R + W * .02, D * .52, W * .15, '#d9c68a', 1.7); gEll(R + W * .02, D * .515, W * .11, '#f4e6b8', 1.6);
+  // pond
+  gEll(R + W * .10, D * .13, W * .28, '#2a7fbf', 1.9); gEll(R + W * .08, D * .125, W * .20, '#63b8ee', 1.7);
+  gEll(R + W * .04, D * .118, W * .07, 'rgba(255,255,255,.55)', 1.2);
+  // OB stakes along the edge
+  for (let i = 0; i <= 9; i++) for (const wx of [-18, W + 18]){
+    const s = S(i * D / 9), x = PX(wx, s), y = PY(s);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x - 1.6 * s, y - 20 * s, 3.2 * s, 20 * s);
+    ctx.fillStyle = '#ff4d4d'; ctx.fillRect(x - 1.6 * s, y - 20 * s, 3.2 * s, 5 * s);
+  }
+  // trees lining the hole, far to near
+  for (let i = 0; i < 8; i++){
+    const y = D * (.03 + i * .1);
+    tree(L - (i % 2) * W * .14, y, fv, hue); tree(R + ((i + 1) % 2) * W * .14, y + D * .05, fv, hue);
+  }
+  // the party on the tee
+  const s0 = S(0), ty = PY(s0);
+  ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
+  ctx.fillText('🏌️', PX(W * .3, s0), ty + 2); ctx.fillText('🏌️', PX(W * .55, s0), ty + 2); ctx.fillText('⛳', PX(W * .8, s0), ty + 2);
+}
+function drawHole(h, fv, hue){
+  const rx = hole.r * h.s, ry = hole.r * TILT * h.s * h.s;
+  if (glow > 0){ ell(h.x, h.y, rx * 1.35 + Math.sin(time * 14) * 4, ry * 1.35 + Math.sin(time * 14) * 2); ctx.fillStyle = `hsla(${hue},100%,70%,${.5 * glow})`; ctx.fill(); }
+  ell(h.x, h.y, rx + 4 * h.s, ry + 3 * h.s); ctx.fillStyle = '#eaf8e4'; ctx.fill();
+  ctx.save(); ell(h.x, h.y, rx, ry); ctx.clip();
+  const wall = ctx.createLinearGradient(0, h.y - ry, 0, h.y + ry);
+  wall.addColorStop(0, '#6b4a2a'); wall.addColorStop(1, '#2a1b0d');
+  ctx.fillStyle = wall; ctx.fillRect(h.x - rx, h.y - ry, rx * 2, ry * 2);
+  ell(h.x, h.y + ry * .62, rx * .98, ry); ctx.fillStyle = '#070707'; ctx.fill();   // depth
+  // face (the hole is you)
+  const ex = rx * .3, ey = h.y + ry * .25, er = Math.max(1.5, rx * .1);
+  ctx.fillStyle = '#fff'; ell(h.x - ex, ey, er, er * .8); ctx.fill(); ell(h.x + ex, ey, er, er * .8); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.2, rx * .06); ctx.lineCap = 'round'; ctx.beginPath();
+  if (mood < 35) ctx.ellipse(h.x, ey + ry * .7, rx * .16, ry * .22, 0, Math.PI * 1.15, Math.PI * 1.85);
+  else ctx.ellipse(h.x, ey + ry * .2, rx * .18, ry * .3, 0, Math.PI * .15, Math.PI * .85);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawFlag(h, fv, hue){
+  const px = h.x + hole.r * h.s * .78, py = h.y - hole.r * TILT * h.s * h.s * .3, len = 120 * h.s;
+  ctx.strokeStyle = 'rgba(0,30,10,.3)'; ctx.lineWidth = 3 * h.s; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + len * .45, py + len * .12); ctx.stroke();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(1.5, 4 * h.s); ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, py - len); ctx.stroke();
+  const wv = Math.sin(time * 6) * 3 * h.s;
+  ctx.fillStyle = fv ? `hsl(${hue},100%,60%)` : '#ff4d4d';
+  ctx.beginPath(); ctx.moveTo(px, py - len); ctx.lineTo(px + 34 * h.s, py - len + 12 * h.s + wv); ctx.lineTo(px, py - len + 26 * h.s); ctx.fill();
+}
+
+function draw(){
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.save();
+  if (shake > .3) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+  const fv = feverT > 0, hue = (time * 200) % 360, h = holeScr();
+  drawCourse(fv, hue);
+  drawHole(h, fv, hue);
+  // where each direct shot will land
+  for (const b of balls) if (b.fly){
+    const s = S(b.ty), x = PX(b.tx, s), y = PY(s), pr = Math.min(1, b.ft / b.T), R = b.r * s * (1 + 1.8 * (1 - pr));
+    const col = b.t.boss ? (b.t.rainbow ? '#ff9cf0' : b.t.col) : '#ff4d4d';
+    ctx.save(); ctx.lineWidth = Math.max(2, 3 * s);
+    ell(x, y, b.r * s, b.r * s * TILT * s); ctx.fillStyle = col; ctx.globalAlpha = .35 + pr * .3; ctx.fill();
+    ctx.globalAlpha = 1; ell(x, y, R, R * TILT * s); ctx.strokeStyle = col; ctx.stroke();
+    if (!b.t.boss){
+      const k = b.r * s * .6; ctx.strokeStyle = '#fff'; ctx.beginPath();
+      ctx.moveTo(x - k, y - k * TILT * s); ctx.lineTo(x + k, y + k * TILT * s); ctx.moveTo(x + k, y - k * TILT * s); ctx.lineTo(x - k, y + k * TILT * s); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  // balls dropping into the cup (clipped at the front lip)
+  for (const s of sinks){
+    const k = 1 - s.t, b = s.b;
+    ctx.save(); ctx.beginPath(); ctx.rect(-50, -50, W + 100, h.y + hole.r * TILT * h.s * h.s * .5 + 50); ctx.clip();
+    drawBall(b, hole.x + (b.x - hole.x) * k, hole.y + (b.y - hole.y) * k, 0, .55 + k * .45, Math.min(1, k * 2.2), s.t * b.r * h.s * 2.2 + 1);
+    ctx.restore();
+  }
+  if (glow > 0){
+    ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = glow;
+    for (const b of balls){
+      if (!fv && !b.suck && !b.t.boss) continue;
+      const s = S(b.y), bx = PX(b.x, s), by = PY(s) - b.r * s;
+      const gr = ctx.createLinearGradient(bx, by, h.x, h.y);
+      gr.addColorStop(0, `hsla(${(hue + 60) % 360},100%,80%,.7)`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = gr; ctx.lineWidth = Math.max(2, b.r * s * .5);
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(h.x, h.y); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  balls.sort((a, b) => a.y - b.y);
+  let flagDone = false;
+  for (const b of balls){
+    if (!flagDone && b.y >= hole.y){ drawFlag(h, fv, hue); flagDone = true; }
+    drawBall(b, b.x, b.y, b.z);
+  }
+  if (!flagDone) drawFlag(h, fv, hue);
+  // particles + popups
+  for (const p of parts){ ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.col; ctx.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz); }
+  ctx.globalAlpha = 1;
+  for (const p of pops){
+    const e = Math.min(1, p.t * 6), sc = 1 + (1 - e) * .8;
+    outlineText(p.text, p.x, p.y - p.t * 46, p.size * sc, p.col, p.t > .7 ? (1 - p.t) / .3 : 1);
+  }
+  ctx.restore();
+
+  if (!fv && glow > 0){ ctx.fillStyle = `hsla(${hue},100%,62%,${glow * glow * .42})`; ctx.fillRect(0, 0, W, H); }   // colour drains away gradually
+  if (flash > 0){ ctx.fillStyle = `rgba(255,40,40,${flash * .35})`; ctx.fillRect(0, 0, W, H); }
+
+  // HUD
+  if (state !== 'title'){
+    ctx.fillStyle = 'rgba(0,20,40,.45)'; ctx.fillRect(0, 0, W, 78);
+    ctx.font = `24px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    ctx.fillText(score.toLocaleString(), 14, 24);
+    ctx.font = `11px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.fillText('🤝' + deals + '件  BEST ' + Math.max(best[mode], score).toLocaleString(), W - 14, 24);
+    const tm = mode === 'time', gv = tm ? timeLeft / TIME_LIMIT : mood / 100;
+    const face = tm ? '⏱' : mood > 66 ? '😄' : mood > 33 ? '😐' : '😡';
+    ctx.font = '20px sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.fillText(face, 12, 50);
+    bar(42, 43, W - 56, 13, gv, tm ? (timeLeft > 10 ? '#7fe3ff' : '#ff5c5c') : mood > 66 ? '#6fe06f' : mood > 33 ? '#ffd23f' : '#ff5c5c');
+    ctx.font = `9px ${FONT}`; ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillText(tm ? '残り ' + Math.ceil(timeLeft) + '秒' : 'みんなのごきげん', 50, 50);
+    if (tm && state === 'play' && timeLeft <= 10){
+      const f = timeLeft - Math.floor(timeLeft);
+      outlineText(String(Math.ceil(timeLeft)), W / 2, H * .36, 70 + f * 30, '#ff6b6b', .25 + f * .5);
+    }
+    bar(42, 62, W - 56, 8, fever, fv ? `hsl(${hue},100%,65%)` : '#ff8ae2');
+    ctx.font = '13px sans-serif'; ctx.fillStyle = '#fff'; ctx.fillText('🔥', 16, 66);
+    if (combo >= 2){
+      const pulse = 1 + Math.sin(time * 16) * .04;
+      outlineText(combo + ' コンボ', W / 2, FARY + 40, (22 + Math.min(18, combo)) * pulse, fv ? `hsl(${hue},100%,75%)` : '#ffd23f');
+      outlineText('×' + mult().toFixed(1), W / 2, FARY + 70 + Math.min(10, combo * .5), 15, '#fff');
+    }
+  }
+}
+
+/* ---------- flow ---------- */
+const elTitle = document.getElementById('title'), elOver = document.getElementById('over');
+function start(m){
+  if (m === 'endless' || m === 'time') mode = m;
+  try { if (!ac){ const AC = window.AudioContext || window.webkitAudioContext; if (AC) ac = new AC(); } if (ac && ac.state === 'suspended') ac.resume(); } catch(e){}
+  resize(); reset(); state = 'play'; elTitle.classList.add('hide'); elOver.classList.add('hide');
+  beep(523, .1); setTimeout(() => beep(784, .15), 90);
+}
+function gameOver(){
+  state = 'over';
+  const ranks = [[0,'平社員のまま','「君、明日から倉庫ね」'],[3000,'主任に昇進','「まあ…悪くなかったよ」'],[10000,'係長に昇進','「次のコンペも頼むよ」'],
+    [25000,'課長に昇進','「君は気が利くねぇ！」'],[55000,'部長に昇進','「ワシの右腕だ！」'],[110000,'役員に大抜擢','「次の社長は君だ！！」']];
+  const need = mode === 'time' ? 2 : 1;    // time attack never ends early, so scores run higher
+  let r = ranks[0]; for (const x of ranks) if (score >= x[0] * need) r = x;
+  const nb = score > best[mode]; if (nb){ best[mode] = score; try { localStorage.setItem(BEST_KEY[mode], String(score)); } catch(e){} }
+  document.getElementById('overHead').textContent = mode === 'time' ? 'タイムアップ！（60秒タイムアタック）' : '本日の接待 終了（エンドレス）';
+  document.getElementById('rank').textContent = r[1];
+  document.getElementById('quote').textContent = '社長 ' + r[2];
+  document.getElementById('res').innerHTML = 'スコア <span>' + score.toLocaleString() + '</span>' + (nb ? ' 🎉NEW' : '') +
+    '<br>契約 <span>' + deals + '</span>件　最大コンボ <span>' + maxCombo + '</span>' +
+    '<br>接待成功 <span>' + bossIn + '</span>球';
+  setTimeout(() => { if (state === 'over') elOver.classList.remove('hide'); }, 700);
+  beep(300, .5, 'sawtooth', .07, .3);
+}
+document.getElementById('startE').addEventListener('click', () => start('endless'));
+document.getElementById('startT').addEventListener('click', () => start('time'));
+document.getElementById('retry').addEventListener('click', () => start());
+for (const bt of document.querySelectorAll('#course button')) bt.addEventListener('click', () => {
+  course = bt.dataset.c;
+  for (const o of document.querySelectorAll('#course button')) o.classList.toggle('on', o === bt);
+  clampHole();
+});
+document.getElementById('back').addEventListener('click', () => { state = 'title'; elOver.classList.add('hide'); elTitle.classList.remove('hide'); });
+
+/* ---------- input: relative drag mapped onto the ground plane ---------- */
+let lp = null;
+cv.addEventListener('pointerdown', e => { lp = {x: e.clientX, y: e.clientY}; try { cv.setPointerCapture(e.pointerId); } catch(_){} });
+cv.addEventListener('pointermove', e => {
+  if (!lp || state !== 'play') return;
+  const s = S(hole.y);
+  hole.x += (e.clientX - lp.x) / s * 1.15;
+  hole.y += (e.clientY - lp.y) / (TILT * s * s) * 1.15;
+  clampHole();
+  lp.x = e.clientX; lp.y = e.clientY;
+});
+const up = () => { lp = null; };
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+document.addEventListener('touchmove', e => e.preventDefault(), {passive: false});
+
+/* ---------- loop ---------- */
+reset();
+let last = performance.now();
+function frame(now){
+  const dt = Math.min(.035, (now - last) / 1000); last = now;
+  if (state === 'play') update(dt); else { time += dt; tickFx(dt); }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

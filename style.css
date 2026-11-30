@@ -280,3 +280,51 @@ a { color: inherit; }
   html.js .app { padding-bottom: 22px; }
   html.js .app__feat { margin-top: 18px; }
 }
+
+/* ---------- ブラウザで遊べるゲーム ---------- */
+.play { padding: clamp(48px, 8vw, 96px) clamp(16px, 5vw, 64px) 0; max-width: 1180px; margin: 0 auto; }
+.play > h2 { font-size: clamp(30px, 5vw, 52px); font-weight: 900; margin: 0 0 8px; line-height: 1.1; }
+.play > h2 span {
+  display: inline-block; vertical-align: middle; margin-left: 12px; font-size: 13px; letter-spacing: .12em;
+  color: var(--navy); background: var(--yellow); padding: 4px 10px; border-radius: 6px; transform: rotate(-2deg);
+}
+.play > p { color: var(--muted); margin: 0 0 clamp(24px, 4vw, 40px); font-weight: 600; }
+.play__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(16px, 3vw, 32px); }
+.pcard {
+  --accent: var(--sky);
+  display: flex; flex-direction: column; border-radius: 28px; overflow: hidden; text-decoration: none;
+  background: linear-gradient(160deg, #2E6CC0, #23599F);
+  border: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 18px 40px rgba(10,30,70,.25); transition: transform .2s;
+}
+.pcard:hover { transform: translateY(-4px); }
+.pcard__shot { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; }
+.pcard__body { display: flex; flex-direction: column; gap: 8px; padding: clamp(18px, 3vw, 28px); flex: 1; }
+.pcard__name { margin: 0; font-size: clamp(22px, 3vw, 30px); font-weight: 900; line-height: 1.2; }
+.pcard__genre { margin: 0; color: var(--accent); font-weight: 800; font-size: 14px; letter-spacing: .04em; }
+.pcard__desc { margin: 4px 0 12px; font-weight: 600; color: #F2F7FE; }
+.pcard__go {
+  align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; gap: 10px;
+  background: var(--yellow); color: var(--navy); font-weight: 900; font-size: 17px;
+  padding: 14px 24px; border-radius: 14px; box-shadow: 0 6px 0 #C99A00;
+}
+.pcard--settai { --accent: #9BE15D; }
+.pcard--anko   { --accent: #7FF3FF; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+.cta-row .cta { margin-top: 0; }
+.cta--play { background: var(--yellow); }
+.foot__links { margin: 18px 0 0; font-size: 13px; }
+.foot__links a { color: var(--muted); }
+@media (max-width: 760px) {
+  .play__grid { grid-template-columns: 1fr; }
+  .cta-row { justify-content: center; }
+  .pcard__go { align-self: stretch; justify-content: center; }
+}
+
+/* ---------- 文章だけのページ（プライバシーポリシー） ---------- */
+.doc { max-width: 760px; margin: 0 auto; padding: 110px clamp(16px, 5vw, 40px) 60px; }
+.doc h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 900; line-height: 1.2; margin: 0 0 8px; }
+.doc h2 { font-size: 20px; font-weight: 900; margin: 36px 0 8px; color: var(--yellow); }
+.doc p, .doc li { color: #F2F7FE; font-weight: 500; }
+.doc .date { color: var(--muted); font-size: 14px; }
+.doc a { color: var(--sky); }
