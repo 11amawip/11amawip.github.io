@@ -27,6 +27,22 @@
   .combo { margin-top:4px; font-size:20px; color:var(--perfect); opacity:0; transition:opacity .15s, transform .08s; }
   .combo.on { opacity:1; }
   .combo.pop { transform:scale(1.25); }
+  .score { margin-top:2px; font-size:22px; font-variant-numeric:tabular-nums; display:none; }
+  body.dopa .score { display:block; }
+  body.dopa .combo { font-size:28px; animation:rainbowText 0.6s linear infinite; }
+  @keyframes rainbowText { 0% { color:#ff3d6e; } 25% { color:#ffb800; } 50% { color:#1fc46b; } 75% { color:#2f9be0; } 100% { color:#ff3d6e; } }
+  .modeBtn { appearance:none; border:2px solid #d5e3ee; background:#fff; border-radius:999px; padding:10px 18px; font-size:15px; font-weight:900; cursor:pointer; margin:0 0 14px; }
+  .modeBtn b { color:var(--miss); }
+  body.dopa .modeBtn { border-color:transparent; color:#fff;
+    background:linear-gradient(90deg,#ff3d6e,#ffb800,#1fc46b,#2f9be0,#a259ff,#ff3d6e); background-size:200% 100%; animation:slide 1.2s linear infinite; }
+  body.dopa .modeBtn b { color:#fff; }
+  @keyframes slide { to { background-position:-200% 0; } }
+  body.dopa .card { border:4px solid transparent; background:linear-gradient(#fff,#fff) padding-box,
+    linear-gradient(90deg,#ff3d6e,#ffb800,#1fc46b,#2f9be0,#a259ff,#ff3d6e) border-box; }
+  .dopaNote { font-size:12px; opacity:.7; margin:-6px 0 14px; display:none; }
+  body.dopa .dopaNote { display:block; }
+  .rScore { display:none; font-size:20px; font-weight:900; margin-top:4px; }
+  body.dopa .rScore { display:block; }
   .tools { position:fixed; bottom:max(12px, env(safe-area-inset-bottom)); right:14px; display:flex; gap:8px; }
   .iconbtn { appearance:none; border:0; width:42px; height:42px; border-radius:50%; font-size:18px; cursor:pointer;
     background:rgba(255,255,255,.75); box-shadow:0 2px 8px rgba(0,40,80,.15); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
@@ -62,6 +78,7 @@
     <small>きょり</small>
     <div class="dist" id="dist">0.0<span>m</span></div>
     <div class="combo" id="combo"></div>
+    <div class="score" id="score">0 pt</div>
   </div>
   <div class="right">
     <div><small>はねた回数</small><span id="skips">0</span></div>
@@ -84,6 +101,8 @@
       <li><b>PERFECT</b> が続くほどよく跳ねて、遠くまで飛びます</li>
       <li>ときどき<b>カエルや鳥</b>が飛んでくる！ 赤い輪の着水を <b>PERFECT</b> にしてとびこえよう（PERFECTでないとぶつかっておしまい）</li>
     </ol>
+    <button class="modeBtn" id="modeBtn1">ドパガキモード：<b>OFF</b></button>
+    <p class="dopaNote">派手な演出・加速・コンボ得点の刺激マシマシモード（画面が光ります）</p>
     <button class="btn" id="startBtn">あそぶ</button>
   </div>
 </div>
@@ -92,12 +111,14 @@
   <div class="card">
     <div class="newbest" id="newBest" hidden>ベスト更新！</div>
     <div class="big" id="rDist">0.0<span>m</span></div>
+    <div class="rScore" id="rScore">0 pt</div>
     <div class="stats">
       <div><b id="rSkips">0</b>はねた</div>
       <div><b id="rPerfect">0</b>PERFECT</div>
       <div><b id="rCombo">0</b>最大コンボ</div>
     </div>
     <p class="hint" id="rHint"></p>
+    <button class="modeBtn" id="modeBtn2">ドパガキモード：<b>OFF</b></button>
     <div class="row">
       <button class="btn" id="retryBtn">もう一回</button>
     </div>
@@ -119,6 +140,8 @@
   const STEEP_DEG = 40;       // incidence steeper than this just plops
   const END_VY = 1.5;         // when a bounce is weaker than this, the stone skims to a stop
   const BEST_KEY = 'mizukiri.best';
+  const DOPA_PERFECT = 0.065;   // dopa mode: a little more forgiving
+  const DOPA_VMAX = 30;
   const HAZARD_CHANCE = 0.35;   // per bounce, from the 2nd bounce on
   const HAZARD_GAP = 3;         // at least this many bounces between hazards
   const HOP_OVER_VY = 4.8;      // a PERFECT on the red ring launches at least this high
@@ -143,8 +166,25 @@
   // ---------- dom ----------
   const $ = id => document.getElementById(id);
   const elDist = $('dist'), elSkips = $('skips'), elBest = $('best'), elCombo = $('combo');
-  let best = parseFloat(store.get(BEST_KEY) || '0') || 0;
-  elBest.textContent = best.toFixed(1);
+  let dopa = store.get('mizukiri.dopa') === '1';
+  const reduceMotion = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const bestKey = () => BEST_KEY + (dopa ? '.dopa' : '');
+  let best = 0, bestScore = 0;
+  function loadBest() {
+    best = parseFloat(store.get(bestKey()) || '0') || 0;
+    bestScore = parseInt(store.get('mizukiri.dopa.score') || '0', 10) || 0;
+    elBest.textContent = best.toFixed(1);
+  }
+  function setDopa(on) {
+    dopa = on; store.set('mizukiri.dopa', on ? '1' : '0');
+    document.body.classList.toggle('dopa', on);
+    for (const id of ['modeBtn1', 'modeBtn2']) $(id).innerHTML = 'ドパガキモード：<b>' + (on ? 'ON' : 'OFF') + '</b>';
+    loadBest();
+  }
+  for (const id of ['modeBtn1', 'modeBtn2']) $(id).addEventListener('click', () => {
+    setDopa(!dopa);
+    if (dopa) { ac(); chord(523, [0, 4, 7, 12], 0.25); }
+  });
 
   // ---------- audio ----------
   let AC = null, muted = store.get('mizukiri.mute') === '1';
@@ -183,6 +223,8 @@
   let tapUsed, pending, earlyFail, touchStart, impactVy, firstBounce, lastBounceT;
   let bounces, perfects, combo, maxCombo, endReason, sinkT, slideRip;
   let hazard = null, lastHazardAt = 0, dodged = 0;
+  let score = 0, fever = false, flashA = 0, lastFlash = -9, punch = 0;
+  const confetti = [], trail = [];
   let camZ = 0, freeze = 0, shake = 0, aimT = 0;
   let drag = null;
   const ripples = [], parts = [], pops = [];
@@ -194,6 +236,7 @@
     bounces = 0; perfects = 0; combo = 0; maxCombo = 0; endReason = ''; sinkT = 0; slideRip = 0;
     ripples.length = 0; parts.length = 0; pops.length = 0; drag = null; aimT = 0;
     hazard = null; lastHazardAt = 0; dodged = 0;
+    score = 0; fever = false; flashA = 0; punch = 0; confetti.length = 0; trail.length = 0;
     mode = 'aim'; updateHud();
   }
 
@@ -250,17 +293,21 @@
   function resolve(off) {
     const a = Math.abs(off);
     if (a > GOOD) return sink(off < 0 ? 'early' : 'late');
-    const perfect = a <= PERFECT;
+    // dopa: forgiving at first, tightening as the combo grows (0.065s -> 0.035s)
+    const perfect = a <= (dopa ? Math.max(0.035, DOPA_PERFECT - combo * 0.001) : PERFECT);
     let e, vxMul;
     if (perfect) {
       combo++; perfects++; maxCombo = Math.max(maxCombo, combo);
       e = 0.86 + Math.min(combo, 10) * 0.006; vxMul = 0.985;
+      if (dopa) { e = Math.min(0.96, 0.9 + combo * 0.008); vxMul = 1.025; }
       const semis = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
       tone(520 * Math.pow(2, semis[Math.min(combo - 1, semis.length - 1)] / 12), 0.16, 'sine', 0.2, 1.25);
       freeze = 0.045; shake = 0.18; buzz(12);
-      popText('PERFECT!', st.x, 0.9, '#ff7a3d', 24);
+      popText(dopa ? 'PERFECT!!' : 'PERFECT!', st.x, 0.9, dopa ? 'rainbow' : '#ff7a3d', dopa ? 30 : 24);
+      if (dopa) dopaBurst(100 * combo, combo);
     } else {
       combo = 0; e = 0.7; vxMul = 0.92;
+      if (dopa) { score += 30; if (fever) { fever = false; } }
       tone(330, 0.12, 'triangle', 0.16, 1.1);
       popText(off < 0 ? 'GOOD（はやめ）' : 'GOOD（おそめ）', st.x, 0.9, '#2f9be0', 18);
     }
@@ -275,7 +322,7 @@
     bounces++;
     addRipple(st.x, perfect ? 1.3 : 1.0);
     splash(st.x, perfect ? 10 : 6, Math.abs(impactVy) * 0.35);
-    st.vx *= vxMul;
+    st.vx = Math.min(dopa ? DOPA_VMAX : 99, st.vx * vxMul);
     let vyOut = Math.abs(impactVy) * e;
     if (hazard && !hazard.checked && hazard.check === bounces) {
       hazard.checked = true;
@@ -290,12 +337,12 @@
 
   // ---------- hazards: a frog or bird crosses the path just past the next landing ----------
   function maybeSpawnHazard() {
-    if (hazard || bounces < 2 || bounces - lastHazardAt < HAZARD_GAP) return;
+    if (hazard || bounces < 2 || bounces - lastHazardAt < (dopa ? 2 : HAZARD_GAP)) return;
     const t = tti();
-    if (t < 0.3 || Math.random() > HAZARD_CHANCE) return;
+    if (t < 0.3 || Math.random() > (dopa ? 0.5 : HAZARD_CHANCE)) return;
     const landZ = st.x + st.vx * t;
     // cross where a hop-over PERFECT would be near its peak
-    const zc = landZ + st.vx * 0.985 * (HOP_OVER_VY / G);
+    const zc = landZ + Math.min(dopa ? DOPA_VMAX : 99, st.vx * (dopa ? 1.025 : 0.985)) * (HOP_OVER_VY / G);
     const side = Math.random() < 0.5 ? -1 : 1;
     hazard = { type: Math.random() < 0.5 ? 'frog' : 'bird', zc, side, kx: 4.5 / (zc - st.x), check: bounces + 1,
                checked: false, cleared: false, passed: false };
@@ -316,6 +363,7 @@
         hazard.passed = true; dodged++;
         popText('とびこえた！', st.x, 1.7, '#1d8a5a', 22);
         tone(660, 0.1, 'sine', 0.15, 1.5); setTimeout(() => tone(990, 0.14, 'sine', 0.15, 1.3), 90);
+        if (dopa) { score += 500; popText('とびこえ +500！', st.x, 1.7, 'rainbow', 24); confettiBurst(50); }
       } else if (mode === 'fly' || mode === 'touch' || mode === 'slide') {
         st.x = hazard.zc; st.vx = 0; hazard.passed = true; hazard.hit = true;
         return sink(hazard.type);
@@ -324,8 +372,44 @@
     if (hazard.passed && !hazard.hit && Math.abs(hazardX()) > 9) hazard = null;
   }
 
+  // ---------- dopa mode ----------
+  const PRAISE = ['いいね！', 'うまい！', 'すごい！', 'やばい！', 'えぐい！', '神！', '天才！', '優勝！', '人間やめてる', '伝説！！', '宇宙一！！'];
+  function chord(root, semis, vol) { for (const k of semis) tone(root * Math.pow(2, k / 12), 0.28, 'triangle', vol / semis.length * 1.6, 1.02); }
+  function confettiBurst(n) {
+    for (let i = 0; i < n; i++) confetti.push({
+      x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: horY - 20, vx: (Math.random() - 0.5) * W * 1.4, vy: -200 - Math.random() * 500,
+      r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, w: 6 + Math.random() * 6, hue: Math.random() * 360, t: 0 });
+  }
+  function dopaBurst(gain, c) {
+    score += gain;
+    const tier = Math.min(PRAISE.length - 1, Math.floor((c - 1) / 1.5));
+    popText(PRAISE[Math.max(0, tier - Math.floor(Math.random() * 2))] + '  +' + gain, st.x, 1.7, 'rainbow', 22 + Math.min(14, c));
+    chord(520 * Math.pow(2, Math.min(c, 12) / 12), [0, 4, 7], 0.3);
+    if (!reduceMotion) {
+      if (gameTime - lastFlash > 0.35) { flashA = 0.22; lastFlash = gameTime; }   // at most ~3 flashes a second
+      punch = 0.05 + Math.min(0.05, c * 0.004);
+    }
+    shake = 0.22; buzz(c >= 5 ? 25 : 15);
+    confettiBurst(14 + Math.min(40, c * 3));
+    if (!fever && c >= 5) {
+      fever = true;
+      popText('FEVER!!', st.x, 0.9, 'rainbow', 40);
+      for (let i = 0; i < 6; i++) setTimeout(() => tone(400 * Math.pow(2, i / 3), 0.12, 'sawtooth', 0.06, 1.3), i * 50);
+    }
+  }
+  function updateDopa(dt) {
+    flashA = Math.max(0, flashA - dt * 1.6);
+    punch = Math.max(0, punch - dt * 0.6);
+    for (const c of confetti) { c.t += dt; c.vy += 900 * dt; c.vx *= 0.98; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; }
+    for (let i = confetti.length - 1; i >= 0; i--) if (confetti[i].y > H + 20 || confetti[i].t > 3) confetti.splice(i, 1);
+    if (dopa && (mode === 'fly' || mode === 'touch' || mode === 'slide')) {
+      trail.push({ x: st.x, y: st.y, hue: (gameTime * 600) % 360 });
+      if (trail.length > 26) trail.shift();
+    } else if (trail.length) trail.shift();
+  }
+
   function sink(reason) {
-    endReason = reason; mode = 'sink'; sinkT = 0; combo = 0;
+    endReason = reason; mode = 'sink'; sinkT = 0; combo = 0; fever = false;
     if (reason === 'end') { noise(0.25, 0.2, 700, 1); tone(260, 0.2, 'sine', 0.1, 0.7); }
     else if (reason === 'frog' || reason === 'bird') { noise(0.15, 0.4, 300, 0.8); tone(reason === 'frog' ? 140 : 700, 0.25, 'square', 0.1, reason === 'frog' ? 1.8 : 0.5); buzz(40); shake = 0.3; }
     if (reason !== 'end' && reason !== 'frog' && reason !== 'bird') { noise(0.5, 0.45, 500, 0.8); tone(200, 0.35, 'triangle', 0.12, 0.6); buzz(30); shake = 0.25; }
@@ -351,8 +435,9 @@
   function updateHud(bump) {
     elDist.innerHTML = Math.max(0, st.x).toFixed(1) + '<span>m</span>';
     elSkips.textContent = bounces;
+    $('score').textContent = score.toLocaleString() + ' pt';
     if (combo >= 2) {
-      elCombo.textContent = combo + ' コンボ'; elCombo.classList.add('on');
+      elCombo.textContent = dopa ? '×' + combo + ' コンボ!!' : combo + ' コンボ'; elCombo.classList.add('on');
       if (bump) { elCombo.classList.add('pop'); setTimeout(() => elCombo.classList.remove('pop'), 90); }
     } else elCombo.classList.remove('on');
   }
@@ -362,7 +447,10 @@
     mode = 'result';
     const d = Math.max(0, st.x);
     const isBest = d > best;
-    if (isBest) { best = d; store.set(BEST_KEY, best.toFixed(2)); elBest.textContent = best.toFixed(1); }
+    if (isBest) { best = d; store.set(bestKey(), best.toFixed(2)); elBest.textContent = best.toFixed(1); }
+    const isBestScore = dopa && score > bestScore;
+    if (isBestScore) { bestScore = score; store.set('mizukiri.dopa.score', String(score)); }
+    $('rScore').textContent = score.toLocaleString() + ' pt' + (isBestScore ? '（ハイスコア！）' : '　ハイスコア ' + bestScore.toLocaleString() + ' pt');
     $('newBest').hidden = !isBest;
     $('rDist').innerHTML = d.toFixed(1) + '<span>m</span>';
     $('rSkips').textContent = bounces; $('rPerfect').textContent = perfects; $('rCombo').textContent = maxCombo;
@@ -370,11 +458,12 @@
       early: 'タップが早すぎました。石が水面にふれる瞬間をねらおう',
       late: 'タップが遅すぎました。白い輪が金の輪に重なる瞬間がタイミングです',
       steep: '角度が急すぎて沈みました。メーターが緑のときに離そう',
+      miss: 'タップしそびれました。石が水面にふれる瞬間にタップ！',
       frog: 'カエルにぶつかった！ 赤い輪の着水は PERFECT でとびこえよう',
       bird: '鳥にぶつかった！ 赤い輪の着水は PERFECT でとびこえよう',
       end: perfects === bounces && bounces > 0 ? '全部PERFECT！ 投げる角度と強さでもっと伸びるかも' : 'PERFECTを続けるほど、よく跳ねて遠くまで行きます',
     };
-    $('rHint').textContent = hints[endReason] || '';
+    $('rHint').textContent = (dopa && score > 0 ? '脳汁 ' + score.toLocaleString() + ' pt 分出ました。' : '') + (hints[endReason] || '');
     $('result').hidden = false;
   }
 
@@ -414,6 +503,7 @@
     for (const p of pops) p.t += dt;
     while (pops.length && pops[0].t > 0.9) pops.shift();
     shake = Math.max(0, shake - dt);
+    updateDopa(dt);
 
     if (freeze > 0) { freeze -= dt; return; }
     gameTime += dt;
@@ -446,6 +536,7 @@
       if (sinkT > 1.2) showResult();
     }
     if (mode === 'fly' || mode === 'touch' || mode === 'slide') { updateHazard(); updateHud(); }
+    else if (mode === 'sink') updateHud();
 
     const target = mode === 'aim' ? aimCamZ() : st.x - CAM_BACK;
     camZ += (target - camZ) * Math.min(1, dt * 7);
@@ -557,6 +648,11 @@
       for (const side of [-1, 1]) sprites.push({ z, draw: () => reeds(side * (4.5 + hash(n * 2 + side) * 5), z, n * 2 + side) });
     }
     if (best > 0) sprites.push({ z: best, draw: flag });
+    trail.forEach((tp, i) => sprites.push({ z: tp.x - 0.001, draw: () => {
+      const p = P(0, tp.y + 0.05, tp.x); if (!p) return;
+      ctx.fillStyle = `hsla(${tp.hue},95%,60%,${(i / trail.length) * 0.8})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.min(12, Math.max(2, 0.09 * p.k * (0.4 + 0.6 * i / trail.length))), 0, Math.PI * 2); ctx.fill();
+    } }));
     sprites.push({ z: st.x, draw: stone });
     if (hazard) sprites.push({ z: hazard.zc, draw: critter });
     for (const pt of parts) sprites.push({ z: pt.x, draw: () => drop(pt) });
@@ -572,7 +668,12 @@
       ctx.font = `900 ${size}px system-ui, sans-serif`;
       const y = p.y - (pp.slot ? 34 : 0) - k * 24;
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(pp.text, p.x, y);
-      ctx.fillStyle = pp.color; ctx.fillText(pp.text, p.x, y);
+      if (pp.color === 'rainbow') {
+        const wdt = ctx.measureText(pp.text).width, g = ctx.createLinearGradient(p.x - wdt / 2, 0, p.x + wdt / 2, 0), h0 = gameTime * 400;
+        for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, `hsl(${(h0 + i * 70) % 360},95%,52%)`);
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, p.x, y);
     }
     ctx.globalAlpha = 1;
 
@@ -717,6 +818,30 @@
     }
   }
 
+  function drawFever() {
+    const h = (gameTime * 140) % 360;
+    const g = ctx.createLinearGradient(0, 0, W, horY);
+    g.addColorStop(0, `hsla(${h},95%,62%,.38)`); g.addColorStop(0.5, `hsla(${(h + 120) % 360},95%,62%,.32)`); g.addColorStop(1, `hsla(${(h + 240) % 360},95%,62%,.38)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, horY);
+    // speed lines rushing out from the vanishing point
+    if (reduceMotion) return;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i, Math.floor(gameTime * 12)) * Math.PI * 2, r0 = Math.max(W, H) * (0.3 + hash(i, 9) * 0.25);
+      ctx.lineWidth = 1.5 + hash(i, 3) * 3;
+      ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, horY + Math.sin(a) * r0);
+      ctx.lineTo(W / 2 + Math.cos(a) * r0 * 1.6, horY + Math.sin(a) * r0 * 1.6); ctx.stroke();
+    }
+  }
+  function drawOverlayFx() {
+    for (const c of confetti) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
+      ctx.fillStyle = `hsl(${c.hue},90%,58%)`; ctx.fillRect(-c.w / 2, -c.w / 4, c.w, c.w / 2);
+      ctx.restore();
+    }
+    if (flashA > 0) { ctx.fillStyle = `rgba(255,255,255,${flashA})`; ctx.fillRect(0, 0, W, H); }
+  }
+
   function frame(now) {
     const dt = Math.min(0.05, (now - lastWall) / 1000);
     lastWall = now;
@@ -724,10 +849,15 @@
     else { gameTime += dt; if (mode === 'title') camZ = aimCamZ(); }
     ctx.save();
     if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
-    drawBackground(); drawWorld();
+    if (punch > 0) { ctx.translate(W / 2, H * 0.55); ctx.scale(1 + punch, 1 + punch); ctx.translate(-W / 2, -H * 0.55); }
+    drawBackground();
+    if (fever) drawFever();
+    drawWorld();
     ctx.restore();
+    drawOverlayFx();
     requestAnimationFrame(frame);
   }
+  setDopa(dopa);
   camZ = aimCamZ();
   requestAnimationFrame(frame);
 })();
