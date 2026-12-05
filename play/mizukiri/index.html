@@ -82,6 +82,7 @@
       <li>画面を<b>下に引っぱって</b>強さを決め、揺れる角度メーターが<b>緑（20°くらい）</b>のときに離して投げます</li>
       <li>石が<b>水面にふれる瞬間</b>にタップ！</li>
       <li><b>PERFECT</b> が続くほどよく跳ねて、遠くまで飛びます</li>
+      <li>ときどき<b>カエルや鳥</b>が飛んでくる！ 赤い輪の着水を <b>PERFECT</b> にしてとびこえよう（PERFECTでないとぶつかっておしまい）</li>
     </ol>
     <button class="btn" id="startBtn">あそぶ</button>
   </div>
@@ -118,6 +119,9 @@
   const STEEP_DEG = 40;       // incidence steeper than this just plops
   const END_VY = 1.5;         // when a bounce is weaker than this, the stone skims to a stop
   const BEST_KEY = 'mizukiri.best';
+  const HAZARD_CHANCE = 0.35;   // per bounce, from the 2nd bounce on
+  const HAZARD_GAP = 3;         // at least this many bounces between hazards
+  const HOP_OVER_VY = 4.8;      // a PERFECT on the red ring launches at least this high
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -178,6 +182,7 @@
   let gameTime = 0, lastWall = performance.now();
   let tapUsed, pending, earlyFail, touchStart, impactVy, firstBounce, lastBounceT;
   let bounces, perfects, combo, maxCombo, endReason, sinkT, slideRip;
+  let hazard = null, lastHazardAt = 0, dodged = 0;
   let camZ = 0, freeze = 0, shake = 0, aimT = 0;
   let drag = null;
   const ripples = [], parts = [], pops = [];
@@ -188,6 +193,7 @@
     firstBounce = true; lastBounceT = -1;
     bounces = 0; perfects = 0; combo = 0; maxCombo = 0; endReason = ''; sinkT = 0; slideRip = 0;
     ripples.length = 0; parts.length = 0; pops.length = 0; drag = null; aimT = 0;
+    hazard = null; lastHazardAt = 0; dodged = 0;
     mode = 'aim'; updateHud();
   }
 
@@ -270,20 +276,61 @@
     addRipple(st.x, perfect ? 1.3 : 1.0);
     splash(st.x, perfect ? 10 : 6, Math.abs(impactVy) * 0.35);
     st.vx *= vxMul;
-    const vyOut = Math.abs(impactVy) * e;
+    let vyOut = Math.abs(impactVy) * e;
+    if (hazard && !hazard.checked && hazard.check === bounces) {
+      hazard.checked = true;
+      if (perfect) { hazard.cleared = true; vyOut = Math.max(vyOut, HOP_OVER_VY); }
+    }
     lastBounceT = gameTime;
     tapUsed = false; pending = null; earlyFail = false;
     if (vyOut < END_VY || st.vx < 2) { mode = 'slide'; st.y = 0; st.vy = 0; }
-    else { mode = 'fly'; st.y = 0.0001; st.vy = vyOut; }
+    else { mode = 'fly'; st.y = 0.0001; st.vy = vyOut; maybeSpawnHazard(); }
     updateHud(true);
+  }
+
+  // ---------- hazards: a frog or bird crosses the path just past the next landing ----------
+  function maybeSpawnHazard() {
+    if (hazard || bounces < 2 || bounces - lastHazardAt < HAZARD_GAP) return;
+    const t = tti();
+    if (t < 0.3 || Math.random() > HAZARD_CHANCE) return;
+    const landZ = st.x + st.vx * t;
+    // cross where a hop-over PERFECT would be near its peak
+    const zc = landZ + st.vx * 0.985 * (HOP_OVER_VY / G);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    hazard = { type: Math.random() < 0.5 ? 'frog' : 'bird', zc, side, kx: 4.5 / (zc - st.x), check: bounces + 1,
+               checked: false, cleared: false, passed: false };
+    lastHazardAt = bounces;
+    popText(hazard.type === 'frog' ? 'カエルだ！' : '鳥だ！', st.x, 1.7, '#e0402f', 20);
+    tone(880, 0.08, 'square', 0.08, 1); setTimeout(() => tone(880, 0.08, 'square', 0.08, 1), 120);
+  }
+  // lateral position is tied to the stone's progress, so the crossing always lines up with the stone
+  function hazardX() { return hazard.side * (hazard.zc - st.x) * hazard.kx; }
+  function hazardY() {
+    const X = hazardX();
+    return hazard.type === 'frog' ? 0.45 * Math.abs(Math.sin(X * Math.PI / 1.6)) : 0.32 + 0.04 * Math.sin(gameTime * 18);
+  }
+  function updateHazard() {
+    if (!hazard) return;
+    if (!hazard.passed && st.x >= hazard.zc) {
+      if (hazard.cleared) {
+        hazard.passed = true; dodged++;
+        popText('とびこえた！', st.x, 1.7, '#1d8a5a', 22);
+        tone(660, 0.1, 'sine', 0.15, 1.5); setTimeout(() => tone(990, 0.14, 'sine', 0.15, 1.3), 90);
+      } else if (mode === 'fly' || mode === 'touch' || mode === 'slide') {
+        st.x = hazard.zc; st.vx = 0; hazard.passed = true; hazard.hit = true;
+        return sink(hazard.type);
+      }
+    }
+    if (hazard.passed && !hazard.hit && Math.abs(hazardX()) > 9) hazard = null;
   }
 
   function sink(reason) {
     endReason = reason; mode = 'sink'; sinkT = 0; combo = 0;
     if (reason === 'end') { noise(0.25, 0.2, 700, 1); tone(260, 0.2, 'sine', 0.1, 0.7); }
-    else { noise(0.5, 0.45, 500, 0.8); tone(200, 0.35, 'triangle', 0.12, 0.6); buzz(30); shake = 0.25; }
+    else if (reason === 'frog' || reason === 'bird') { noise(0.15, 0.4, 300, 0.8); tone(reason === 'frog' ? 140 : 700, 0.25, 'square', 0.1, reason === 'frog' ? 1.8 : 0.5); buzz(40); shake = 0.3; }
+    if (reason !== 'end' && reason !== 'frog' && reason !== 'bird') { noise(0.5, 0.45, 500, 0.8); tone(200, 0.35, 'triangle', 0.12, 0.6); buzz(30); shake = 0.25; }
     addRipple(st.x, 1.6); splash(st.x, reason === 'end' ? 6 : 16, 3.5);
-    const msg = { early: 'はやい…', late: 'おそい…', miss: 'ミス…', steep: '角度が急すぎ！', end: 'ちゃぽん' }[reason];
+    const msg = { early: 'はやい…', late: 'おそい…', miss: 'ミス…', steep: '角度が急すぎ！', end: 'ちゃぽん', frog: 'ゲコッ！ ぶつかった', bird: 'バサッ！ ぶつかった' }[reason];
     if (msg) popText(msg, st.x, 0.9, '#5b6b7a', 18);
     updateHud();
   }
@@ -295,7 +342,11 @@
       x, y: 0.02, l: 0, vl: (Math.random() - 0.5) * 3, vx: (Math.random() - 0.3) * 2 + st.vx * 0.3,
       vy: up * (0.6 + Math.random() * 0.8), t: 0, life: 0.5 + Math.random() * 0.4 });
   }
-  function popText(text, x, y, color, size) { pops.push({ text, x, y, color, size, t: 0 }); }
+  function popText(text, x, y, color, size) {
+    const slot = y >= 1.5 ? 1 : 0;   // judgement line / notice line: a new text replaces the old one on its line
+    for (let i = pops.length - 1; i >= 0; i--) if (pops[i].slot === slot) pops.splice(i, 1);
+    pops.push({ text, x, y, color, size, slot, t: 0 });
+  }
 
   function updateHud(bump) {
     elDist.innerHTML = Math.max(0, st.x).toFixed(1) + '<span>m</span>';
@@ -319,6 +370,8 @@
       early: 'タップが早すぎました。石が水面にふれる瞬間をねらおう',
       late: 'タップが遅すぎました。白い輪が金の輪に重なる瞬間がタイミングです',
       steep: '角度が急すぎて沈みました。メーターが緑のときに離そう',
+      frog: 'カエルにぶつかった！ 赤い輪の着水は PERFECT でとびこえよう',
+      bird: '鳥にぶつかった！ 赤い輪の着水は PERFECT でとびこえよう',
       end: perfects === bounces && bounces > 0 ? '全部PERFECT！ 投げる角度と強さでもっと伸びるかも' : 'PERFECTを続けるほど、よく跳ねて遠くまで行きます',
     };
     $('rHint').textContent = hints[endReason] || '';
@@ -392,7 +445,7 @@
       sinkT += dt; st.x += st.vx * dt * Math.max(0, 1 - sinkT * 4);
       if (sinkT > 1.2) showResult();
     }
-    if (mode === 'fly' || mode === 'touch' || mode === 'slide') updateHud();
+    if (mode === 'fly' || mode === 'touch' || mode === 'slide') { updateHazard(); updateHud(); }
 
     const target = mode === 'aim' ? aimCamZ() : st.x - CAM_BACK;
     camZ += (target - camZ) * Math.min(1, dt * 7);
@@ -485,7 +538,8 @@
     if (mode === 'fly') {
       const t = tti(), p = P(0, 0, st.x + st.vx * t);
       if (p && t < 0.7) {
-        flatEllipse(p, 0.45, 'rgba(255,184,0,.18)', 'rgba(255,184,0,.95)', 3);
+        const must = hazard && !hazard.checked && hazard.check === bounces + 1;
+        flatEllipse(p, 0.45, must ? 'rgba(255,60,40,.25)' : 'rgba(255,184,0,.18)', must ? 'rgba(255,60,40,.95)' : 'rgba(255,184,0,.95)', must ? 4 : 3);
         flatEllipse(p, 0.45 * (1 + t * 3.2), null, `rgba(255,255,255,${Math.min(1, 1.4 - t * 1.5)})`, 2.5);
       }
     }
@@ -504,6 +558,7 @@
     }
     if (best > 0) sprites.push({ z: best, draw: flag });
     sprites.push({ z: st.x, draw: stone });
+    if (hazard) sprites.push({ z: hazard.zc, draw: critter });
     for (const pt of parts) sprites.push({ z: pt.x, draw: () => drop(pt) });
     sprites.sort((a, b) => b.z - a.z);
     for (const sp of sprites) sp.draw();
@@ -511,11 +566,11 @@
     // --- pop texts
     ctx.textAlign = 'center';
     for (const pp of pops) {
-      const p = { x: W / 2, y: horY - 30 + (pp.y - 0.9) * -40 };   // judgement text sits above the horizon, clear of the stone
+      const p = { x: W / 2, y: horY - 30 };   // judgement text sits above the horizon, clear of the stone
       const k = pp.t / 0.9, size = pp.size * (k < 0.15 ? 0.7 + k * 2 : 1);
       ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.5) * 2);
       ctx.font = `900 ${size}px system-ui, sans-serif`;
-      const y = p.y - k * 24;
+      const y = p.y - (pp.slot ? 34 : 0) - k * 24;
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(pp.text, p.x, y);
       ctx.fillStyle = pp.color; ctx.fillText(pp.text, p.x, y);
     }
@@ -566,6 +621,47 @@
     ctx.rotate(Math.sin(st.spin * 0.5) * 0.25);
     ctx.fillStyle = '#5f6c78'; ctx.beginPath(); ctx.ellipse(0, 0, rad, rad * squash, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#b3c0ca'; ctx.beginPath(); ctx.ellipse(-rad * 0.2, -rad * squash * 0.3, rad * 0.55, rad * squash * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function critter() {
+    const X = hazardX(), Y = hazard.hit ? 0.05 : hazardY(), p = P(X, Y, hazard.zc);
+    if (!p || p.k < 1.5) return;
+    const u = Math.max(6, 0.42 * p.k), dir = -hazard.side;   // faces the way it moves
+    ctx.save(); ctx.translate(p.x, p.y);
+    // shadow on the water
+    const w = P(X, 0, hazard.zc);
+    if (w) { ctx.fillStyle = 'rgba(0,30,60,.2)'; ctx.beginPath(); ctx.ellipse(0, w.y - p.y, u * 0.8, u * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
+    if (hazard.type === 'frog') {
+      const air = Y > 0.08;
+      ctx.fillStyle = '#3f9b3a';
+      // back legs: tucked on the water, stretched out in the air
+      ctx.beginPath(); ctx.ellipse(-dir * u * (air ? 0.95 : 0.6), u * (air ? 0.15 : 0.25), u * (air ? 0.55 : 0.35), u * 0.16, -dir * (air ? 0.3 : 0), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#58c04e';
+      ctx.beginPath(); ctx.ellipse(0, 0, u * 0.7, u * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9f0b0';
+      ctx.beginPath(); ctx.ellipse(dir * u * 0.1, u * 0.18, u * 0.45, u * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+      for (const ex of [0.15, 0.5]) {
+        ctx.fillStyle = '#58c04e'; ctx.beginPath(); ctx.arc(dir * u * ex, -u * 0.42, u * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(dir * u * ex, -u * 0.44, u * 0.13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#16324a'; ctx.beginPath(); ctx.arc(dir * u * (ex + 0.04), -u * 0.44, u * 0.07, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      const flap = Math.sin(gameTime * 18);
+      ctx.strokeStyle = '#6d7a86'; ctx.lineWidth = Math.max(2, u * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-u * 1.3, -u * 0.5 * flap); ctx.quadraticCurveTo(-u * 0.6, -u * (0.2 + 0.6 * flap), 0, 0);
+      ctx.quadraticCurveTo(u * 0.6, -u * (0.2 + 0.6 * flap), u * 1.3, -u * 0.5 * flap); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, u * 0.05, u * 0.55, u * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffb800'; ctx.beginPath(); ctx.moveTo(dir * u * 0.55, 0); ctx.lineTo(dir * u * 0.8, u * 0.06); ctx.lineTo(dir * u * 0.55, u * 0.12); ctx.fill();
+      ctx.fillStyle = '#16324a'; ctx.beginPath(); ctx.arc(dir * u * 0.38, -u * 0.02, Math.max(1, u * 0.06), 0, Math.PI * 2); ctx.fill();
+    }
+    // warning mark until it is dealt with
+    if (!hazard.checked) {
+      const r = Math.max(9, u * 0.45), y = -u * 1.1 - r;
+      ctx.fillStyle = '#e0402f'; ctx.beginPath(); ctx.arc(0, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `900 ${r * 1.4}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', 0, y + 1); ctx.textBaseline = 'alphabetic';
+    }
     ctx.restore();
   }
   function drop(pt) {
