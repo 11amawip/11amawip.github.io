@@ -117,6 +117,9 @@
   const END_VY = 1.5;         // when a bounce is weaker than this, the stone skims to a stop
   const BEST_KEY = 'mizukiri.best';
 
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+
   // ---------- canvas ----------
   const cv = document.getElementById('c');
   const ctx = cv.getContext('2d');
@@ -134,14 +137,14 @@
   // ---------- dom ----------
   const $ = id => document.getElementById(id);
   const elDist = $('dist'), elSkips = $('skips'), elBest = $('best'), elCombo = $('combo');
-  let best = parseFloat(localStorage.getItem(BEST_KEY) || '0') || 0;
+  let best = parseFloat(store.get(BEST_KEY) || '0') || 0;
   elBest.textContent = best.toFixed(1);
 
   // ---------- audio ----------
-  let AC = null, muted = localStorage.getItem('mizukiri.mute') === '1';
+  let AC = null, muted = store.get('mizukiri.mute') === '1';
   $('soundBtn').textContent = muted ? '🔇' : '🔊';
   $('soundBtn').addEventListener('click', e => {
-    e.stopPropagation(); muted = !muted; localStorage.setItem('mizukiri.mute', muted ? '1' : '0');
+    e.stopPropagation(); muted = !muted; store.set('mizukiri.mute', muted ? '1' : '0');
     $('soundBtn').textContent = muted ? '🔇' : '🔊';
   });
   function ac() {
@@ -305,7 +308,7 @@
     mode = 'result';
     const d = Math.max(0, st.x);
     const isBest = d > best;
-    if (isBest) { best = d; localStorage.setItem(BEST_KEY, best.toFixed(2)); elBest.textContent = best.toFixed(1); }
+    if (isBest) { best = d; store.set(BEST_KEY, best.toFixed(2)); elBest.textContent = best.toFixed(1); }
     $('newBest').hidden = !isBest;
     $('rDist').innerHTML = d.toFixed(1) + '<span>m</span>';
     $('rSkips').textContent = bounces; $('rPerfect').textContent = perfects; $('rCombo').textContent = maxCombo;
