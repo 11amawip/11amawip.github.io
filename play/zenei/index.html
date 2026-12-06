@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>前衛で決めろ！（モック）— バドミントン前衛ゲーム｜開発中のりゃまさん</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1a12">
+<link rel="icon" href="../../img/avatar.png">
+<style>
+  :root { color-scheme:dark; --ink:#f1fff6; --gold:#ffe27a; --us:#5fd0ff; --opp:#ff7a59; --ok:#7dffa8; --bad:#ff6b6b; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:#0b1a12; color:var(--ink); overflow:hidden;
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:none; overscroll-behavior:none; }
+  canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  [hidden] { display:none !important; }
+  .hud { position:fixed; top:max(8px,env(safe-area-inset-top)); left:0; right:0; display:flex; justify-content:center;
+    gap:14px; align-items:center; pointer-events:none; font-weight:900; font-size:22px; font-variant-numeric:tabular-nums; }
+  .hud .us { color:var(--us); } .hud .opp { color:var(--opp); }
+  .hud small { font-size:11px; opacity:.7; font-weight:700; }
+  .hint { position:fixed; left:0; right:0; bottom:max(10px,env(safe-area-inset-bottom)); text-align:center;
+    font-size:13px; font-weight:700; opacity:.9; pointer-events:none; padding:0 12px; text-shadow:0 1px 4px #000; }
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:16px;
+    background:rgba(5,14,9,.82); }
+  .card { max-width:440px; width:100%; max-height:100%; overflow-y:auto; touch-action:pan-y; text-align:center; }
+  h1 { margin:0 0 6px; font-size:30px; text-shadow:0 0 16px rgba(125,255,168,.5); }
+  .tag { display:inline-block; font-size:11px; letter-spacing:.15em; padding:3px 10px; border:1px solid rgba(255,255,255,.3); border-radius:99px; opacity:.8; margin-bottom:12px; }
+  .rules { text-align:left; font-size:13.5px; line-height:1.7; background:rgba(255,255,255,.06); border-radius:14px; padding:12px 16px; margin:0 0 16px; }
+  .rules b { color:var(--gold); }
+  .rules dt { font-weight:900; margin-top:6px; }
+  .rules dd { margin:0 0 0 1em; }
+  .btn { appearance:none; border:0; border-radius:99px; padding:14px 44px; font-size:20px; font-weight:900; color:#06200f;
+    background:var(--ok); box-shadow:0 0 24px rgba(125,255,168,.55); cursor:pointer; font-family:inherit; }
+  .stats { font-size:14px; line-height:1.8; margin:10px 0 18px; }
+  .big { font-size:40px; font-weight:900; margin:8px 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud"><span class="us">あなた <span id="sUs">0</span></span><small>11点先取</small><span class="opp"><span id="sOpp">0</span> 相手</span></div>
+<div class="hint" id="hint"></div>
+
+<div class="overlay" id="title">
+  <div class="card">
+    <h1>前衛で決めろ！</h1>
+    <div class="tag">MOCK ／ バドミントン ダブルス</div>
+    <dl class="rules">
+      <dt>あなたは前衛。後衛がスマッシュを打ち、相手のレシーブを前で仕留めよう。</dt>
+      <dt>🟡 甘く前に落ちてくる</dt>
+      <dd><b>フリック</b>でプッシュ。向きで打つ方向、長さで強さ。<br>
+          <b>タップ</b>でネット前にポトリ（ヘアピン）。<br>
+          <b>長押しで構えてからタップ</b>すると、プッシュを警戒した相手が下がる＝フェイント。使いすぎると読まれる。<br>
+          高い打点（金色の輪）ほど速く沈む。</dd>
+      <dt>⚡ 鋭く低く返ってくる</dt>
+      <dd>縮むリングが重なった瞬間に<b>タップ</b>で前に落とす。</dd>
+      <dt>🔵 ロングで上がる</dt>
+      <dd>触らず見送り。後衛がもう一度スマッシュしてくれる。</dd>
+      <dt>⚠ フリックしすぎ注意</dt>
+      <dd>ゲージの緑を超えて強く振ると、ラケットの戻りが遅くなり次の球に間に合わない。</dd>
+    </dl>
+    <button class="btn" id="startBtn">プレイ</button>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="card">
+    <div class="tag">GAME</div>
+    <div class="big" id="resTitle"></div>
+    <div class="stats" id="resStats"></div>
+    <button class="btn" id="againBtn">もう一度</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// ===== 定数（単位: m, s）=====
+const HALF_L = 6.7, HALF_W = 3.05, NET_Z = 1.524;
+const TARGET = 11;
+const DEF_SPEED = 4.8, DEF_REACH = 1.0;
+const PLAYER_Y = 1.9;
+const SWEET = 1.0, SWEET_HI = 1.12; // フリック強さの適正範囲上限
+const FLICK_PX = 130; // p=1 に相当するドラッグ距離
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let W = 0, H = 0, DPR = 1, SC = 1, CX = 0, NETY = 0;
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const top = 48, bottom = 70;
+  SC = Math.min((W - 24) / (HALF_W * 2), (H - top - bottom) / (HALF_L * 2));
+  CX = W / 2;
+  NETY = top + (H - top - bottom) / 2;
+}
+addEventListener('resize', resize); resize();
+const sx = x => CX + x * SC, sy = y => NETY + y * SC;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = weights => { // {key: w}
+  let tot = 0; for (const k in weights) tot += weights[k];
+  let r = Math.random() * tot;
+  for (const k in weights) { r -= weights[k]; if (r <= 0) return k; }
+  return Object.keys(weights)[0];
+};
+
+// ===== 軌道 =====
+function arcPos(a, s) {
+  s = clamp(s, 0, 1);
+  return {
+    x: a.p0.x + (a.p1.x - a.p0.x) * s,
+    y: a.p0.y + (a.p1.y - a.p0.y) * s,
+    z: a.p0.z + (a.p1.z - a.p0.z) * s + 4 * a.h * s * (1 - s),
+  };
+}
+// ネット上を minZ で越えるのに必要な h
+function netH(p0, p1, minZ, baseH = 0) {
+  if ((p0.y > 0) === (p1.y > 0)) return baseH;
+  const sn = (0 - p0.y) / (p1.y - p0.y);
+  const zl = p0.z + (p1.z - p0.z) * sn;
+  const need = (minZ - zl) / (4 * sn * (1 - sn));
+  return Math.max(baseH, need);
+}
+const dist2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// ===== 状態 =====
+let G;
+function newGame() {
+  G = {
+    us: 0, opp: 0,
+    me: { x: 0, y: PLAYER_Y, swing: 0, swingDir: { x: 0, y: -1 } },
+    partner: { x: 0, y: 4.8 },
+    defs: [ { x: -1.4, y: -3.6, tx: -1.4, ty: -3.6, react: 0 }, { x: 1.4, y: -3.6, tx: 1.4, ty: -3.6, react: 0 } ],
+    lean: 0, leanTarget: 0,
+    sh: null, trail: [],
+    rec: 0, recMax: 0,
+    pause: 0, after: null,
+    msgs: [], banner: null,
+    hist: [], // 甘い球への選択履歴 'push' | 'drop'
+    feintTired: 0, holdFeint: false,
+    rally: 0,
+    st: { push: 0, drop: 0, block: 0, body: 0, over: 0, miss: 0, feint: 0 },
+    time: 0,
+  };
+  updScore();
+  nextRally(true);
+}
+function updScore() { $('sUs').textContent = G.us; $('sOpp').textContent = G.opp; }
+
+function home(i) { return { x: i ? 1.4 : -1.4, y: -3.6 + G.lean }; }
+
+function nextRally(first) {
+  G.sh = null; G.trail = []; G.rec = 0; G.rally = 0; G.lean = 0; G.leanTarget = 0; G.holdFeint = false;
+  G.me.x = 0; G.me.swing = 0;
+  G.partner = { x: rand(-1.2, 1.2), y: 4.9 };
+  G.defs.forEach((d, i) => { const h = home(i); d.x = d.tx = h.x; d.y = d.ty = h.y; d.react = 0; });
+  G.pause = first ? 0.9 : 0.6;
+  G.after = () => partnerSmash();
+}
+
+function partnerSmash() {
+  const p = G.partner;
+  const di = Math.random() < 0.5 ? 0 : 1, d = G.defs[di];
+  const tgt = { x: d.x + rand(-0.5, 0.5), y: d.y + 0.3, z: 0.7 };
+  G.sh = { kind: 'smash', side: 'us', arc: { p0: { x: p.x, y: p.y, z: 2.6 }, p1: tgt, T: 0.42, h: 0 }, t: 0, di };
+  G.trail = [];
+  addMsg('スマッシュ！', p.x, p.y - 0.4, '#bfe9ff', 0.7);
+}
+
+// ===== 相手の返球 =====
+function oppReturn(di, P, type) {
+  const d = G.defs[di];
+  d.x = P.x; d.y = Math.min(P.y, -0.3);
+  G.rally++;
+  const from = { x: P.x, y: Math.min(P.y, -0.2), z: clamp(P.z, 0.4, 2) };
+  let sh;
+  if (type === 'loose') {
+    const nearNet = from.y > -1.3;
+    const p1 = { x: clamp(rand(-1.8, 1.8), -2.6, 2.6), y: rand(1.0, 1.9), z: 0 };
+    const T = nearNet ? rand(1.05, 1.25) : rand(1.35, 1.6);
+    sh = { kind: 'loose', side: 'opp', arc: { p0: from, p1, T, h: netH(from, p1, rand(1.75, 1.95), 0.3) }, t: 0 };
+    // 読み：最近のヘアピン率が高いほど前を警戒
+    const recent = G.hist.slice(-5);
+    const dropRate = recent.length ? recent.filter(v => v === 'drop').length / recent.length : 0.3;
+    sh.guess = Math.random() < 0.15 + 0.7 * dropRate ? 'drop' : 'push';
+    G.leanTarget = sh.guess === 'drop' ? 0.6 : -0.5;
+  } else if (type === 'drive' || type === 'kill') {
+    const v = type === 'kill' ? rand(16, 18) : rand(10.5, 13) + Math.min(G.us + G.opp, 16) * 0.08;
+    const tgt = { x: clamp(G.me.x + rand(-0.6, 0.6), -2.8, 2.8), y: PLAYER_Y };
+    const dx = tgt.x - from.x, dy = tgt.y - from.y, L = Math.hypot(dx, dy);
+    const ext = (HALF_L - 0.2 - from.y) / dy; // 後ろまで抜ける
+    const p1 = { x: from.x + dx * ext, y: HALF_L - 0.2, z: 0.3 };
+    const p0 = { x: from.x, y: from.y, z: clamp(from.z, 1.0, 1.6) };
+    const T = Math.hypot(p1.x - p0.x, p1.y - p0.y) / v;
+    sh = { kind: type, side: 'opp', arc: { p0, p1, T, h: netH(p0, p1, 1.65, 0.15) }, t: 0, tArr: T * (L / Math.hypot(p1.x - p0.x, p1.y - p0.y)) };
+    G.leanTarget = 0;
+  } else { // lift
+    const p1 = { x: rand(-2.2, 2.2), y: rand(5.0, 5.8), z: 2.5 };
+    sh = { kind: 'lift', side: 'opp', arc: { p0: from, p1, T: rand(1.35, 1.6), h: 4.2 }, t: 0 };
+    G.leanTarget = 0;
+  }
+  G.sh = sh; G.trail = [];
+  // 返球後は守備位置へ戻る
+  G.defs.forEach((dd, i) => { const h = home(i); dd.tx = h.x; dd.ty = h.y; dd.react = 0.15; });
+}
+
+function chooseReceive() {
+  const n = G.us + G.opp;
+  return pick({ loose: 42 - n * 0.6, drive: 28 + n * 0.8, lift: 30 });
+}
+
+// ===== 自分の打球 =====
+// どの守備者がどこで取れるか
+function computeIntercept(arc, reactions, landOut) {
+  if (landOut) return null;
+  let best = null;
+  G.defs.forEach((d, i) => {
+    for (let s = 0.04; s <= 0.97; s += 0.015) {
+      const P = arcPos(arc, s);
+      if (P.y > -0.15 || P.z > 2.6) continue;
+      const t = s * arc.T;
+      const need = Math.max(0, dist2(d, P) - DEF_REACH);
+      if (t >= reactions[i] + need / DEF_SPEED) {
+        if (!best || t < best.t) best = { di: i, t, s, P, need };
+        break;
+      }
+    }
+  });
+  return best;
+}
+
+function launchOurShot(kind, arc, reactions, extra) {
+  const land = arc.p1;
+  const out = Math.abs(land.x) > HALF_W || land.y < -HALF_L;
+  const icpt = computeIntercept(arc, reactions, out);
+  G.sh = Object.assign({ kind, side: 'us', arc, t: 0, out, icpt }, extra);
+  G.trail = [];
+  // 守備者を動かす
+  G.defs.forEach((d, i) => {
+    d.react = reactions[i];
+    const tgt = icpt && icpt.di === i ? icpt.P : (out ? d : land);
+    if (icpt && icpt.di !== i) { const h = home(i); d.tx = (d.x + h.x) / 2; d.ty = d.y; }
+    else { d.tx = tgt.x; d.ty = tgt.y; }
+  });
+}
+
+function doPush(origin, aim, opts = {}) {
+  const p = aim.p;
+  const hitZ = origin.z;
+  const hf = hitZ >= 1.3 ? 1 : hitZ >= 0.7 ? 0.78 : 0.58;
+  const dist = 3.2 + 3.6 * Math.min(p, 1.25);
+  const land = { x: origin.x + aim.ux * dist, y: origin.y + aim.uy * dist, z: 0 };
+  const v = (8 + 12 * Math.min(p, 1.2)) * hf * (opts.counter ? 0.85 : 1);
+  const L = Math.hypot(land.x - origin.x, land.y - origin.y);
+  const T = L / v;
+  const p0 = { x: origin.x, y: origin.y, z: hitZ };
+  const h = hitZ >= 1.3 ? 0 : Math.min(2.2, netH(p0, land, 1.6, 0.1));
+  const guess = opts.guess || 'none';
+  const reactions = G.defs.map(() => guess === 'push' ? 0.13 : guess === 'drop' ? 0.36 : 0.26);
+  launchOurShot('push', { p0, p1: land, T, h }, reactions, { speed: v, weak: hf < 0.6 });
+  // フリックしすぎ → ラケットの戻りが遅い
+  const over = Math.max(0, p - SWEET_HI);
+  setRec(0.2 + over * 1.7);
+  if (over > 0) { G.st.over++; addMsg('振りすぎ！', G.me.x, G.me.y + 0.6, '#ffb36b', 1); }
+  if (hitZ >= 1.3 && !opts.counter) addMsg('高い打点！', origin.x, origin.y - 0.3, '#ffe27a', 0.8);
+  swing(aim.ux, aim.uy);
+}
+
+function doDrop(origin, opts = {}) {
+  const hitZ = origin.z;
+  const land = { x: clamp(origin.x * 0.85 + rand(-0.35, 0.35), -2.7, 2.7), y: -rand(0.35, 0.7), z: 0 };
+  const p0 = { x: origin.x, y: origin.y, z: hitZ };
+  const floaty = hitZ < 0.55;
+  const T = (opts.block ? (opts.quality === 'perfect' ? 0.5 : 0.72) : 0.58) + (hitZ < 1.3 ? 0.2 : 0) + (floaty ? 0.25 : 0);
+  const h = netH(p0, land, 1.62, 0.12);
+  let reactions;
+  if (opts.block) reactions = G.defs.map(() => 0.3);
+  else reactions = G.defs.map(() => opts.guess === 'drop' ? 0.13 : 0.42);
+  launchOurShot(opts.block ? 'block' : 'drop', { p0, p1: land, T, h }, reactions, { floaty, feint: !!opts.feint });
+  setRec(0.18);
+  swing(0, -1);
+}
+
+function setRec(t) { G.rec = t; G.recMax = t; }
+function swing(ux, uy) { G.me.swing = 1; G.me.swingDir = { x: ux, y: uy }; }
+
+// ===== 入力 =====
+const ptr = { down: false, x0: 0, y0: 0, x: 0, y: 0, t0: 0 };
+function aimFrom(dx, dy) {
+  const len = Math.hypot(dx, dy);
+  const lx = dx * 0.55, ll = Math.hypot(lx, dy); // 横方向は控えめに反映
+  return { ux: lx / ll, uy: dy / ll, p: len / FLICK_PX, len };
+}
+cv.addEventListener('pointerdown', e => {
+  if (!G || G.over) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  ptr.down = true; ptr.x0 = ptr.x = e.clientX; ptr.y0 = ptr.y = e.clientY; ptr.t0 = performance.now();
+  if (G.rec > 0) addMsg('まだ戻ってない！', G.me.x, G.me.y + 0.5, '#ff8b8b', 0.6);
+});
+cv.addEventListener('pointermove', e => { if (!ptr.down) return; ptr.x = e.clientX; ptr.y = e.clientY; });
+const endPtr = e => {
+  if (!ptr.down) return;
+  ptr.down = false;
+  const dx = ptr.x - ptr.x0, dy = ptr.y - ptr.y0, len = Math.hypot(dx, dy);
+  const held = (performance.now() - ptr.t0) / 1000;
+  const holdFeint = G.holdFeint; G.holdFeint = false;
+  if (len < 16) onTap(held, holdFeint);
+  else onFlick(aimFrom(dx, dy), holdFeint);
+};
+cv.addEventListener('pointerup', endPtr);
+cv.addEventListener('pointercancel', () => { ptr.down = false; G && (G.holdFeint = false); });
+
+function whiff(text, rec) { addMsg(text, G.me.x, G.me.y + 0.5, '#ff8b8b', 0.8); setRec(rec); swing(0, -1); }
+
+function canAct() {
+  if (G.pause > 0 || G.over) return false;
+  if (G.rec > 0) return false;
+  return true;
+}
+function onTap(held, holdFeint) {
+  if (!canAct()) return;
+  const sh = G.sh;
+  if (!sh) return;
+  if (sh.kind === 'lift') { addMsg('見送りでOK！後衛にまかせよう', G.me.x, G.me.y + 0.5, '#bfe9ff', 0.9); setRec(0.12); return; }
+  if (sh.side !== 'opp') return;
+  const P = arcPos(sh.arc, sh.t / sh.arc.T);
+  if (sh.kind === 'loose') {
+    if (P.y < 0.05) return whiff('早い！', 0.25);
+    let guess = sh.guess, feint = false;
+    if (holdFeint) {
+      if (G.feintTired < 3) { guess = 'push'; feint = true; G.feintTired++; G.st.feint++; addMsg('フェイント！', P.x, P.y - 0.5, '#ffe27a', 0.9); }
+      else { guess = 'drop'; addMsg('読まれてる…', P.x, P.y - 0.5, '#ff8b8b', 0.9); }
+    }
+    G.hist.push('drop');
+    doDrop(P, { guess, feint });
+  } else if (sh.kind === 'drive' || sh.kind === 'kill') {
+    const q = timing(sh);
+    if (q === 'early') return whiff('早い！', 0.3);
+    if (q === 'late') return whiff('遅い！', 0.3);
+    const at = { x: G.me.x, y: PLAYER_Y - 0.3, z: 1.1 };
+    addMsg(q === 'perfect' ? 'PERFECT' : 'GOOD', G.me.x, G.me.y - 0.6, q === 'perfect' ? '#ffe27a' : '#7dffa8', 0.7);
+    doDrop(at, { block: true, quality: q });
+  }
+}
+function onFlick(aim, holdFeint) {
+  if (!canAct()) return;
+  const sh = G.sh;
+  if (!sh) return;
+  if (aim.uy > -0.25) return whiff('前に向けてフリック！', 0.2);
+  if (sh.kind === 'lift') { addMsg('見送りでOK！', G.me.x, G.me.y + 0.5, '#bfe9ff', 0.8); setRec(0.3 + Math.max(0, aim.p - SWEET_HI) * 1.7); swing(aim.ux, aim.uy); return; }
+  if (sh.side !== 'opp') return;
+  const P = arcPos(sh.arc, sh.t / sh.arc.T);
+  if (sh.kind === 'loose') {
+    if (P.y < 0.05) return whiff('早い！', 0.3 + Math.max(0, aim.p - SWEET_HI) * 1.7);
+    let guess = sh.guess;
+    if (holdFeint) { guess = G.feintTired < 3 ? 'push' : 'drop'; if (G.feintTired >= 3) G.feintTired = Math.max(0, G.feintTired - 2); }
+    G.hist.push('push');
+    doPush(P, aim, { guess });
+  } else if (sh.kind === 'drive' || sh.kind === 'kill') {
+    const q = timing(sh);
+    if (q !== 'perfect') { swing(aim.ux, aim.uy); setRec(0.3); return point(false, q === 'good' ? 'ネット…（ドライブはタップで止めよう）' : '振り遅れ…'); }
+    doPush({ x: G.me.x, y: PLAYER_Y - 0.3, z: 1.2 }, aim, { counter: true });
+  }
+}
+function timing(sh) {
+  const d = sh.t - sh.tArr;
+  const per = sh.kind === 'kill' ? 0.05 : 0.07, good = sh.kind === 'kill' ? 0.1 : 0.15;
+  if (d < -good) return 'early';
+  if (d > good) return 'late';
+  return Math.abs(d) <= per ? 'perfect' : 'good';
+}
+
+// ===== 得点 =====
+function point(ours, text) {
+  if (G.pause > 0) return;
+  if (ours) G.us++; else G.opp++;
+  if (!ours) G.st.miss++;
+  updScore();
+  G.banner = { text, ours, t: 0 };
+  G.pause = 1.5;
+  G.after = () => {
+    G.banner = null;
+    if (G.us >= TARGET || G.opp >= TARGET) return gameOver();
+    nextRally(false);
+  };
+}
+
+function gameOver() {
+  G.over = true; G.sh = null;
+  const s = G.st;
+  $('resTitle').textContent = (G.us > G.opp ? '勝ち！ ' : '負け… ') + G.us + ' - ' + G.opp;
+  $('resStats').innerHTML =
+    `プッシュで決めた：${s.push}<br>ヘアピンで決めた：${s.drop}<br>ドライブを止めて決めた：${s.block}<br>` +
+    `ボディ：${s.body}　フェイント成功回数：${s.feint}<br>振りすぎ：${s.over} 回`;
+  $('result').hidden = false;
+}
+
+// ===== メッセージ =====
+function addMsg(text, x, y, color, life) { G.msgs.push({ text, x, y, color, life, t: 0 }); }
+
+// ===== 更新 =====
+function update(dt) {
+  G.time += dt;
+  for (const m of G.msgs) m.t += dt;
+  G.msgs = G.msgs.filter(m => m.t < m.life);
+  if (G.banner) G.banner.t += dt;
+  G.me.swing = Math.max(0, G.me.swing - dt * 4);
+  if (G.rec > 0) G.rec = Math.max(0, G.rec - dt);
+
+  // 長押し構え
+  if (ptr.down && G.sh && G.sh.kind === 'loose' && G.rec <= 0) {
+    const len = Math.hypot(ptr.x - ptr.x0, ptr.y - ptr.y0);
+    const held = (performance.now() - ptr.t0) / 1000;
+    if (len < 16 && held > 0.22 && !G.holdFeint) G.holdFeint = true;
+    if (len >= 16) G.holdFeint = false;
+  }
+  if (G.holdFeint && G.sh && G.sh.kind === 'loose') G.leanTarget = G.feintTired < 3 ? -0.7 : 0.7;
+  // 守備の前後の重心
+  if (!G.sh || G.sh.side === 'opp') {
+    G.lean += (G.leanTarget - G.lean) * Math.min(1, dt * 5);
+    if (G.sh && G.sh.kind !== 'lift') G.defs.forEach((d, i) => { const h = home(i); d.tx = h.x; d.ty = h.y; });
+  }
+
+  // 守備者の移動
+  for (const d of G.defs) {
+    if (d.react > 0) { d.react -= dt; continue; }
+    const dx = d.tx - d.x, dy = d.ty - d.y, L = Math.hypot(dx, dy);
+    const step = DEF_SPEED * dt;
+    if (L > step) { d.x += dx / L * step; d.y += dy / L * step; } else { d.x = d.tx; d.y = d.ty; }
+  }
+
+  if (G.pause > 0) {
+    G.pause -= dt;
+    if (G.pause <= 0 && G.after) { const f = G.after; G.after = null; f(); }
+    // ラリー終了中もシャトルは少し動かす
+    if (G.sh) { G.sh.t = Math.min(G.sh.t + dt, G.sh.arc.T); }
+    return;
+  }
+
+  const sh = G.sh;
+  if (!sh) return;
+  sh.t += dt;
+  const s = sh.t / sh.arc.T;
+  const P = arcPos(sh.arc, s);
+  G.trail.push(P); if (G.trail.length > 10) G.trail.shift();
+
+  // 自分（前衛）の位置取り
+  if (sh.side === 'opp' && (sh.kind === 'loose' || sh.kind === 'drive' || sh.kind === 'kill')) {
+    const tx = sh.kind === 'loose' ? sh.arc.p1.x : arcPos(sh.arc, sh.tArr / sh.arc.T).x;
+    G.me.x += clamp(tx - G.me.x, -5 * dt, 5 * dt);
+  } else if (!sh || sh.kind === 'lift' || sh.kind === 'smash') {
+    G.me.x += clamp(0 - G.me.x, -2 * dt, 2 * dt);
+  }
+  // 後衛
+  if (sh.kind === 'lift') {
+    const tx = sh.arc.p1.x, ty = sh.arc.p1.y + 0.2;
+    G.partner.x += clamp(tx - G.partner.x, -4.5 * dt, 4.5 * dt);
+    G.partner.y += clamp(ty - G.partner.y, -4.5 * dt, 4.5 * dt);
+  }
+
+  switch (sh.kind) {
+    case 'smash':
+      if (s >= 1) oppReturn(sh.di, P, chooseReceive());
+      break;
+    case 'push': case 'drop': case 'block': {
+      const ic = sh.icpt;
+      if (ic && sh.t >= ic.t) {
+        // ボディ：速いプッシュがほぼ正面
+        if (sh.kind === 'push' && ic.need < 0.25 && sh.speed >= 17 && Math.random() < 0.45) {
+          G.st.body++; return point(true, 'ボディ！ 決まった！');
+        }
+        let type;
+        if (sh.kind === 'push') {
+          if (sh.weak) type = 'kill';
+          else if (sh.speed >= 17) type = pick({ loose: 60, drive: 40 });
+          else if (sh.speed >= 12) type = pick({ drive: 45, loose: 35, lift: 20 });
+          else type = pick({ drive: 40, kill: 40, lift: 20 });
+        } else {
+          type = sh.floaty ? 'kill' : pick({ lift: 62, loose: 38 });
+        }
+        addMsg('拾われた！', ic.P.x, ic.P.y + 0.4, '#ffb3a0', 0.7);
+        oppReturn(ic.di, ic.P, type);
+      } else if (s >= 1) {
+        if (sh.out) return point(false, 'アウト…');
+        if (sh.kind === 'push') { G.st.push++; point(true, 'プッシュ 決まった！'); }
+        else if (sh.kind === 'drop') { G.st.drop++; point(true, sh.feint ? 'フェイントで 決まった！' : 'ヘアピン 決まった！'); }
+        else { G.st.block++; point(true, 'ストップ 決まった！'); }
+      }
+      break;
+    }
+    case 'loose':
+      if (s >= 1) point(false, '前に落とされた…');
+      break;
+    case 'drive': case 'kill':
+      if (sh.t > sh.tArr + 0.16 && !sh.passed) { sh.passed = true; addMsg('抜かれた！', G.me.x, G.me.y + 0.5, '#ff8b8b', 0.8); }
+      if (s >= 1) point(false, sh.kind === 'kill' ? '打ち込まれた…' : 'ドライブに抜かれた…');
+      break;
+    case 'lift':
+      if (s >= 1) { G.partner.x = sh.arc.p1.x; G.partner.y = sh.arc.p1.y + 0.2; partnerSmash(); }
+      break;
+  }
+}
+
+// ===== 描画 =====
+function line(x1, y1, x2, y2) { ctx.beginPath(); ctx.moveTo(sx(x1), sy(y1)); ctx.lineTo(sx(x2), sy(y2)); ctx.stroke(); }
+function drawCourt() {
+  ctx.fillStyle = '#0b1a12'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1d6b45';
+  ctx.fillRect(sx(-HALF_W), sy(-HALF_L), HALF_W * 2 * SC, HALF_L * 2 * SC);
+  // 相手コートを少し暗く
+  ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(sx(-HALF_W), sy(-HALF_L), HALF_W * 2 * SC, HALF_L * SC);
+  ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 2;
+  ctx.strokeRect(sx(-HALF_W), sy(-HALF_L), HALF_W * 2 * SC, HALF_L * 2 * SC);
+  ctx.lineWidth = 1.2;
+  for (const x of [-2.59, 2.59]) line(x, -HALF_L, x, HALF_L);
+  for (const y of [-1.98, 1.98, -5.94, 5.94]) line(-HALF_W, y, HALF_W, y);
+  line(0, -HALF_L, 0, -1.98); line(0, 1.98, 0, HALF_L);
+  // ネット
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; line(-HALF_W - 0.15, 0, HALF_W + 0.15, 0);
+  ctx.fillStyle = '#ddd'; for (const x of [-HALF_W - 0.15, HALF_W + 0.15]) { ctx.beginPath(); ctx.arc(sx(x), sy(0), 4, 0, 7); ctx.fill(); }
+}
+function lift(z) { return z * SC * 0.32; }
+
+function drawPerson(x, y, color, label, opts = {}) {
+  const r = Math.max(9, 0.27 * SC);
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(sx(x), sy(y) + 3, r, r * 0.6, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(sx(x), sy(y), r, 0, 7); ctx.fill();
+  if (opts.ring) { ctx.strokeStyle = opts.ring; ctx.lineWidth = 3; ctx.stroke(); }
+  if (label) {
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = '700 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, sx(x), sy(y) + (opts.labelUp ? -r - 6 : r + 14));
+  }
+}
+
+function drawMe() {
+  const m = G.me, r = Math.max(9, 0.27 * SC);
+  const recovering = G.rec > 0;
+  drawPerson(m.x, m.y, recovering ? '#3a6f86' : '#5fd0ff', 'あなた', { ring: G.holdFeint ? '#ffe27a' : null });
+  // ラケット
+  const dir = m.swing > 0 ? m.swingDir : { x: 0.35, y: -1 };
+  const L = Math.hypot(dir.x, dir.y);
+  const k = (m.swing > 0 ? 1.0 : 0.7) * SC * 0.9;
+  const bx = sx(m.x) + dir.x / L * r * 0.6, by = sy(m.y) + dir.y / L * r * 0.6;
+  const ex = sx(m.x) + dir.x / L * k, ey = sy(m.y) + dir.y / L * k;
+  ctx.strokeStyle = recovering ? '#777' : '#fff'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(ex, ey, 7, 9, Math.atan2(dir.y, dir.x) + Math.PI / 2, 0, 7); ctx.stroke();
+  // 戻りゲージ
+  if (recovering && G.recMax > 0) {
+    const f = G.rec / G.recMax;
+    ctx.strokeStyle = G.recMax > 0.5 ? '#ff9a5c' : '#aaa'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(sx(m.x), sy(m.y), r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
+    if (G.recMax > 0.5) { ctx.fillStyle = '#ff9a5c'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('戻り中', sx(m.x), sy(m.y) + r + 28); }
+  }
+  if (G.holdFeint) { ctx.fillStyle = '#ffe27a'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('構え…', sx(m.x), sy(m.y) - r - 8); }
+}
+
+function drawShuttle() {
+  const sh = G.sh; if (!sh) return;
+  const P = arcPos(sh.arc, sh.t / sh.arc.T);
+  // トレイル
+  G.trail.forEach((q, i) => {
+    ctx.fillStyle = `rgba(255,255,255,${(i / G.trail.length) * 0.25})`;
+    ctx.beginPath(); ctx.arc(sx(q.x), sy(q.y) - lift(q.z), 2.5, 0, 7); ctx.fill();
+  });
+  // 影
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(sx(P.x), sy(P.y), 5, 3, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx(P.x), sy(P.y)); ctx.lineTo(sx(P.x), sy(P.y) - lift(P.z)); ctx.stroke();
+  const rr = 4 + P.z * 1.6;
+  const X = sx(P.x), Y = sy(P.y) - lift(P.z);
+  // 甘い球の打点リング
+  if (sh.kind === 'loose' && P.y > 0.05 && G.pause <= 0) {
+    const c = P.z >= 1.3 ? '#ffe27a' : P.z >= 0.7 ? '#7dffa8' : '#ff6b6b';
+    ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X, Y, rr + 8 + Math.sin(G.time * 20) * 1.5, 0, 7); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff'; ctx.shadowColor = '#fff'; ctx.shadowBlur = 10;
+  ctx.beginPath(); ctx.arc(X, Y, rr, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  // 種類ラベル
+  if (sh.side === 'opp' && G.pause <= 0) {
+    const lab = { loose: '甘い！', drive: '速い！', kill: '打ち込み！', lift: 'ロング' }[sh.kind];
+    const col = { loose: '#ffe27a', drive: '#ff9a5c', kill: '#ff6b6b', lift: '#8fd6ff' }[sh.kind];
+    if (lab && sh.t < 0.5) { ctx.fillStyle = col; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lab, X, Y - rr - 10); }
+  }
+  // ドライブのタイミングリング
+  if ((sh.kind === 'drive' || sh.kind === 'kill') && G.pause <= 0) {
+    const rem = sh.tArr - sh.t;
+    if (rem > -0.15) {
+      const base = Math.max(14, 0.42 * SC);
+      const per = sh.kind === 'kill' ? 0.05 : 0.07;
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx(G.me.x), sy(G.me.y), base, 0, 7); ctx.stroke();
+      const rad = base + Math.max(0, rem) * 220;
+      ctx.strokeStyle = Math.abs(rem) <= per ? '#ffe27a' : '#ff9a5c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(sx(G.me.x), sy(G.me.y), rad, 0, 7); ctx.stroke();
+    }
+  }
+}
+
+function drawAim() {
+  if (!ptr.down || G.rec > 0 || G.pause > 0) return;
+  const dx = ptr.x - ptr.x0, dy = ptr.y - ptr.y0;
+  if (Math.hypot(dx, dy) < 16) return;
+  const a = aimFrom(dx, dy);
+  // 原点
+  let o = { x: G.me.x, y: G.me.y - 0.3 };
+  if (G.sh && G.sh.kind === 'loose') { const P = arcPos(G.sh.arc, G.sh.t / G.sh.arc.T); if (P.y > 0) o = P; }
+  if (a.uy <= -0.25) {
+    const dist = 3.2 + 3.6 * Math.min(a.p, 1.25);
+    const L = { x: o.x + a.ux * dist, y: o.y + a.uy * dist };
+    const out = Math.abs(L.x) > HALF_W || L.y < -HALF_L;
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = out ? '#ff6b6b' : 'rgba(255,255,255,.8)'; ctx.lineWidth = 2;
+    line(o.x, o.y, L.x, L.y); ctx.setLineDash([]);
+    ctx.strokeStyle = out ? '#ff6b6b' : '#ffe27a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(sx(L.x), sy(L.y), 9, 0, 7); ctx.stroke();
+    if (out) { ctx.fillStyle = '#ff6b6b'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('OUT', sx(L.x), sy(L.y) - 14); }
+  }
+  // 強さゲージ
+  const gw = Math.min(260, W - 60), gx = (W - gw) / 2, gy = Math.min(H - 92, sy(HALF_L) - 26), maxP = 2;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(gx - 4, gy - 4, gw + 8, 18);
+  ctx.fillStyle = 'rgba(125,255,168,.35)'; ctx.fillRect(gx + gw * (0.8 / maxP), gy, gw * ((SWEET_HI - 0.8) / maxP), 10);
+  const f = Math.min(a.p, maxP) / maxP;
+  ctx.fillStyle = a.p > SWEET_HI ? '#ff9a5c' : a.p >= 0.8 ? '#7dffa8' : '#cfe';
+  ctx.fillRect(gx, gy + 2, gw * f, 6);
+  ctx.fillStyle = '#fff'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(a.p > SWEET_HI ? '振りすぎ（戻りが遅くなる）' : a.p >= 0.8 ? 'ちょうどいい' : '弱め', W / 2, gy - 8);
+}
+
+function drawDefs() {
+  G.defs.forEach((d, i) => {
+    drawPerson(d.x, d.y, '#ff7a59', null);
+  });
+  // 読みの表示
+  if (G.sh && G.sh.side === 'opp' && G.sh.kind === 'loose' && G.pause <= 0) {
+    const fwd = G.lean > 0.2, back = G.lean < -0.2;
+    if (fwd || back) {
+      ctx.fillStyle = fwd ? '#ffb3a0' : '#bfe9ff'; ctx.font = '800 12px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(fwd ? '相手：前を警戒' : '相手：プッシュ警戒で下がり気味', CX, sy(-HALF_L) + 16);
+    }
+  }
+}
+
+function drawMsgs() {
+  ctx.textAlign = 'center';
+  for (const m of G.msgs) {
+    const a = 1 - m.t / m.life;
+    ctx.globalAlpha = a; ctx.fillStyle = m.color; ctx.font = '900 15px sans-serif';
+    ctx.fillText(m.text, sx(m.x), sy(m.y) - m.t * 30);
+  }
+  ctx.globalAlpha = 1;
+  if (G.banner) {
+    const b = G.banner, sc = Math.min(1, b.t * 6);
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(-W / 2, -34, W, 60);
+    ctx.fillStyle = b.ours ? '#ffe27a' : '#ff8b8b'; ctx.font = '900 24px sans-serif';
+    ctx.fillText(b.text, 0, 6); ctx.restore();
+  }
+}
+
+function hint() {
+  let t = '';
+  const sh = G.sh;
+  if (G.rec > 0.3) t = 'ラケット戻し中…（フリックしすぎ）';
+  else if (!sh || G.pause > 0) t = '';
+  else if (sh.kind === 'smash') t = '後衛のスマッシュ！ 相手のレシーブに備えて';
+  else if (sh.kind === 'loose') t = 'フリック＝プッシュ ／ タップ＝ヘアピン ／ 長押し→タップ＝フェイント';
+  else if (sh.kind === 'drive' || sh.kind === 'kill') t = 'リングが重なった瞬間にタップで前に落とす！';
+  else if (sh.kind === 'lift') t = 'ロング。触らず見送り、後衛にまかせよう';
+  const el = $('hint'); if (el.textContent !== t) el.textContent = t;
+}
+
+function draw() {
+  drawCourt();
+  drawDefs();
+  drawPerson(G.partner.x, G.partner.y, '#2f8fc0', '後衛');
+  drawMe();
+  drawShuttle();
+  drawAim();
+  drawMsgs();
+}
+
+let last = 0;
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (G && !G.over) { update(dt); hint(); }
+  if (G) draw(); else { drawCourt(); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+$('startBtn').onclick = () => { $('title').hidden = true; newGame(); };
+$('againBtn').onclick = () => { $('result').hidden = true; newGame(); };
+})();
+</script>
+</body>
+</html>
