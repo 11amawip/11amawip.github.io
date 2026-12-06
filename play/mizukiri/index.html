@@ -137,6 +137,7 @@
   const FAR = 0.13;             // "はやい / おそい": bigger slowdown; beyond this = miss
   const EARLY_BAND = 0.4;       // a tap this soon before impact (outside FAR) is "too early"
   const TAP_GRACE = 0.06;
+  const LENIENT = 2;            // the first landing after ドパガキモード: every timing window is this many times wider
 
   const END_VY = 1.6, END_VX = 2.5;    // slower than this and the stone skims to a stop and sinks
   const HOP_OVER_VY = 4.8;      // a PERFECT on the red ring launches at least this high
@@ -152,8 +153,8 @@
   const BEST_KEY = 'mizukiri.best2';
 
   // slowdown for a given timing offset: e = bounce kept, vxMul = speed kept
-  function grade(off) {
-    const a = Math.abs(off), early = off < 0;
+  function grade(off, sc = 1) {
+    const a = Math.abs(off) / sc, early = off < 0;      // a wider window = the same grades for a scaled offset
     if (a <= PERFECT) return { kind: 'perfect', label: 'PERFECT!', color: '#ff7a3d', e: 1, vxMul: 1 };
     if (a <= NEAR) {
       const t = (a - PERFECT) / (NEAR - PERFECT);
@@ -230,7 +231,7 @@
   let gameTime = 0, lastWall = performance.now();
   let charging = false, chargeT = 0;
   let tapUsed, pending, earlyFail, touchStart, impactVy, lastBounceT, restoreVy;
-  let hopVy = null, awaiting = null, endingNext = false, easeVx = null;
+  let hopVy = null, awaiting = null, endingNext = false, easeVx = null, lenient = false;
   let hudCache = '';   // exact speed the current hop will hit the water with (a parabola lands as fast as it left)
   let bounces, perfects, combo, maxCombo, sinkT, slideRip, dopaCount;
   let gauge = 0, dopaOn = false, dopaT = 0, preVx = 0, preVy = 0, dopaHits = 0, dopaVx = 0, dopaFx = 0, easeRate = 6;
@@ -242,7 +243,7 @@
   function resetRound() {
     Object.assign(st, { x: START.x, y: START.y, vx: 0, vy: 0, spin: 0 });
     charging = false; chargeT = 0;
-    tapUsed = false; pending = null; earlyFail = false; touchStart = 0; impactVy = 0; lastBounceT = -1; restoreVy = 0; hopVy = null; awaiting = null; endingNext = false; easeVx = null;
+    tapUsed = false; pending = null; earlyFail = false; touchStart = 0; impactVy = 0; lastBounceT = -1; restoreVy = 0; hopVy = null; awaiting = null; endingNext = false; easeVx = null; lenient = false;
     bounces = 0; perfects = 0; combo = 0; maxCombo = 0; sinkT = 0; slideRip = 0; dopaCount = 0;
     gauge = 0; dopaOn = false; dopaT = 0; dopaHits = 0; dopaFx = 0; easeRate = 6;
     hazard = null; lastHazardAt = 0;
@@ -285,9 +286,9 @@
     const now = gameTime + lag;
     if (awaiting) { finalize(now - awaiting.t0); return; }        // late tap for the landing that just happened
     if (tapUsed || now - lastBounceT < TAP_GRACE) return;
-    const t = tti() - lag;
-    if (t <= FAR) { tapUsed = true; pending = -t; }                 // early tap: judged at the landing
-    else if (t <= EARLY_BAND) { tapUsed = true; earlyFail = true; }
+    const t = tti() - lag, sc = lenient ? LENIENT : 1;
+    if (t <= FAR * sc) { tapUsed = true; pending = -t; }            // early tap: judged at the landing
+    else if (!lenient && t <= EARLY_BAND) { tapUsed = true; earlyFail = true; }   // (never "too early" right after ドパガキ)
   }
 
   // ---------- landing ----------
@@ -305,7 +306,8 @@
     else if (chain && k > chain.start && k <= chainLast()) base = chain.base;
     const planned = inChainShort(k) ? CHAIN_VY : base;
     // bounce right away as if PERFECT; the real judgement adjusts it
-    awaiting = { t0: touchStart, vyIn: base, vxIn: st.vx, planned };
+    awaiting = { t0: touchStart, vyIn: base, vxIn: st.vx, planned, sc: lenient ? LENIENT : 1 };
+    lenient = false;
     mode = 'fly'; st.y = 0.0001; st.vy = planned; hopVy = planned;
     tapUsed = false;
     if (earlyFail) return finalize(-1);
@@ -315,9 +317,9 @@
   function finalize(off) {
     const aw = awaiting; awaiting = null;
     const k = bounces;
-    const g = grade(off), perfect = g.kind === 'perfect';
+    const g = grade(off, aw.sc), perfect = g.kind === 'perfect';
     const isCheck = hazard && !hazard.checked && hazard.check === k;
-    if (isCheck) { hazard.checked = true; hazard.cleared = perfect; hazard.offA = perfect ? 0 : Math.abs(off); }
+    if (isCheck) { hazard.checked = true; hazard.cleared = perfect; hazard.offA = perfect ? 0 : Math.abs(off) / aw.sc; }
 
     if (perfect) {
       combo++; perfects++; maxCombo = Math.max(maxCombo, combo);
@@ -404,6 +406,7 @@
   function endDopa() {
     dopaOn = false; gauge = 0;
     dopaHitsTotal += dopaHits;
+    lenient = true;                 // the player's first landing back is judged generously
     if (hazard && !hazard.passed) hazard = null;
     tapUsed = false; pending = null; earlyFail = false;
     tone(520, 0.15, 'sine', 0.1, 0.8);
@@ -576,7 +579,7 @@
     const fxTarget = dopaOn ? Math.min(1, dopaT / DOPA_RAMP + 0.15) : 0;
     dopaFx += (fxTarget - dopaFx) * Math.min(1, dt * (dopaOn && dopaFx < fxTarget ? 6 : 2.5));
 
-    if (awaiting && gameTime - awaiting.t0 > FAR) finalize(Infinity);   // no tap at all
+    if (awaiting && gameTime - awaiting.t0 > FAR * awaiting.sc) finalize(Infinity);   // no tap at all
     if (easeVx !== null && mode === 'fly') {
       st.vx += (easeVx - st.vx) * Math.min(1, dt * easeRate);
       if (Math.abs(easeVx - st.vx) < 0.02) { st.vx = easeVx; easeVx = null; easeRate = 6; }
