@@ -410,7 +410,7 @@
       const semis = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
       tone(520 * Math.pow(2, semis[Math.min(combo - 1, semis.length - 1)] / 12), 0.16, 'sine', 0.2, 1.25);
       buzz(12);
-      if (!cfg.noDopa) gauge = Math.min(1, gauge + GAUGE_PER_PERFECT);
+      if (!cfg.noDopa) { gauge += GAUGE_PER_PERFECT; if (gauge > 1 - 1e-9) gauge = 1; }   // 14 x (1/14) lands just under 1 in floating point
     } else {
       combo = 0;
       gauge *= GAUGE_KEEP_ON_MISS;
