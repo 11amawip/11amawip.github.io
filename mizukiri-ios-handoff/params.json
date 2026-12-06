@@ -1,0 +1,649 @@
+{
+  "_note": "reference/mizukiri-mock.html の値をそのまま書き出したもの。patterns の seq は 1回分のはねの長さ（拍。1=通常）。modes の hazard / patChance は確率、gap はパターン間の最小はね回数（省略時 CHAIN_GAP）。noDopa=true はドパガキゲージなし。",
+  "tuning": {
+    "G": 20,
+    "START": {
+      "x": 0.4,
+      "y": 0.35
+    },
+    "THROW_ANG": 16,
+    "CHARGE_PERIOD": 0.9,
+    "MAX_ZONE": 0.9,
+    "CAM_H": 1.3,
+    "CAM_BACK": 5,
+    "PERFECT": 0.05,
+    "NEAR": 0.08,
+    "FAR": 0.13,
+    "EARLY_BAND": 0.4,
+    "TAP_GRACE": 0.06,
+    "LENIENT": 2,
+    "END_VY": 1.6,
+    "END_VX": 2.5,
+    "HOP_OVER_VY": 4.8,
+    "HAZARD_GAP": 3,
+    "GAUGE_PER_PERFECT": 0.07142857142857142,
+    "GAUGE_KEEP_ON_MISS": 0.4,
+    "CHAIN_GAP": 3,
+    "PAT_MIN_HOP": 0.15,
+    "PAT_MAX_VY": 11,
+    "PAD_CHANCE": 0.1,
+    "PAD_GAP": 10,
+    "PAD_MIN_DOWN": 0.15,
+    "DOPA_TIME": 6,
+    "DOPA_VY": 3,
+    "DOPA_VX_MIN": 22,
+    "DOPA_VX_MAX": 34,
+    "DOPA_RAMP": 1.5,
+    "BEST_KEY": "mizukiri.best2",
+    "PROG_KEY": "mizukiri.progress"
+  },
+  "grades": [
+    {
+      "kind": "perfect",
+      "maxOff": 0.05,
+      "e": [
+        1,
+        1
+      ],
+      "vxMul": [
+        1,
+        1
+      ],
+      "label": [
+        "PERFECT!",
+        "PERFECT!"
+      ],
+      "color": "#ff7a3d"
+    },
+    {
+      "kind": "near",
+      "maxOff": 0.08,
+      "e": [
+        0.92,
+        0.86
+      ],
+      "vxMul": [
+        0.95,
+        0.905
+      ],
+      "label": [
+        "ちょいはや",
+        "ちょいおそ"
+      ],
+      "color": "#2f9be0"
+    },
+    {
+      "kind": "far",
+      "maxOff": 0.13,
+      "e": [
+        0.81,
+        0.71
+      ],
+      "vxMul": [
+        0.875,
+        0.8
+      ],
+      "label": [
+        "はやい",
+        "おそい"
+      ],
+      "color": "#5b7f99"
+    },
+    {
+      "kind": "miss",
+      "maxOff": null,
+      "e": [
+        0.55,
+        0.55
+      ],
+      "vxMul": [
+        0.68,
+        0.68
+      ],
+      "label": [
+        "はやすぎ",
+        "おそすぎ"
+      ],
+      "labelNoTap": "ミス",
+      "color": "#7a8a99"
+    }
+  ],
+  "hazardHitKeep": [
+    {
+      "maxOff": 0.08,
+      "keep": 0.78
+    },
+    {
+      "maxOff": 0.13,
+      "keep": 0.63
+    },
+    {
+      "maxOff": null,
+      "keep": 0.5
+    }
+  ],
+  "praise": [
+    "いいね！",
+    "うまい！",
+    "すごい！",
+    "やばい！",
+    "えぐい！",
+    "神！",
+    "天才！",
+    "優勝！",
+    "人間やめてる",
+    "伝説！！",
+    "宇宙一！！"
+  ],
+  "perfectScaleSemitones": [
+    0,
+    2,
+    4,
+    5,
+    7,
+    9,
+    11,
+    12,
+    14,
+    16,
+    17,
+    19,
+    21,
+    23,
+    24
+  ],
+  "patterns": {
+    "ni": {
+      "name": "2連",
+      "seq": [
+        0.3333333333333333
+      ]
+    },
+    "san": {
+      "name": "3連",
+      "seq": [
+        0.3333333333333333,
+        0.3333333333333333
+      ]
+    },
+    "yon": {
+      "name": "4連",
+      "seq": [
+        0.25,
+        0.25,
+        0.25
+      ]
+    },
+    "tatan": {
+      "name": "タタン",
+      "seq": [
+        0.5,
+        0.5
+      ]
+    },
+    "tatantan": {
+      "name": "たたんたん",
+      "seq": [
+        0.5,
+        1.5
+      ]
+    },
+    "ura": {
+      "name": "裏拍",
+      "seq": [
+        0.5,
+        1,
+        1,
+        0.5
+      ]
+    },
+    "tame": {
+      "name": "タメ",
+      "seq": [
+        1.5
+      ]
+    },
+    "s332": {
+      "name": "3・3・2",
+      "seq": [
+        0.75,
+        0.75,
+        0.5
+      ]
+    },
+    "tatta": {
+      "name": "タッタ",
+      "seq": [
+        0.75,
+        0.25,
+        0.75,
+        0.25
+      ]
+    },
+    "accel": {
+      "name": "だんだん速く",
+      "seq": [
+        0.75,
+        0.5,
+        0.3333333333333333,
+        0.25
+      ]
+    }
+  },
+  "modes": [
+    {
+      "id": "endless",
+      "name": "エンドレス",
+      "desc": "どこまでも。全部入り",
+      "goal": null,
+      "pats": [
+        "ni",
+        "san",
+        "yon",
+        "tatan",
+        "tatantan",
+        "ura",
+        "tame",
+        "s332",
+        "tatta",
+        "accel"
+      ],
+      "patChance": 0.4,
+      "hazard": 0.35,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": true,
+      "pal": "day"
+    },
+    {
+      "id": "s1",
+      "no": 1,
+      "name": "はじめの一投",
+      "desc": "まずはタイミングだけ",
+      "goal": 120,
+      "pats": [],
+      "patChance": 0,
+      "hazard": 0,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": false,
+      "pal": "morning",
+      "noDopa": true
+    },
+    {
+      "id": "s2",
+      "no": 2,
+      "name": "2連デビュー",
+      "desc": "2連",
+      "goal": 180,
+      "pats": [
+        "ni"
+      ],
+      "patChance": 0.6,
+      "hazard": 0,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": false,
+      "pal": "morning",
+      "noDopa": true
+    },
+    {
+      "id": "s3",
+      "no": 3,
+      "name": "3連の小川",
+      "desc": "2連・3連",
+      "goal": 220,
+      "pats": [
+        "ni",
+        "san"
+      ],
+      "patChance": 0.6,
+      "hazard": 0,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": false,
+      "pal": "day",
+      "noDopa": true
+    },
+    {
+      "id": "s4",
+      "no": 4,
+      "name": "カエルの池",
+      "desc": "カエル・2連",
+      "goal": 250,
+      "pats": [
+        "ni"
+      ],
+      "patChance": 0.3,
+      "hazard": 0.5,
+      "critters": [
+        "frog"
+      ],
+      "pad": true,
+      "pal": "day",
+      "noDopa": true
+    },
+    {
+      "id": "s5",
+      "no": 5,
+      "name": "タタンの浅瀬",
+      "desc": "タタン・2連・3連",
+      "goal": 280,
+      "pats": [
+        "tatan",
+        "ni",
+        "san"
+      ],
+      "patChance": 0.6,
+      "hazard": 0,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": false,
+      "pal": "sunset",
+      "noDopa": true
+    },
+    {
+      "id": "s6",
+      "no": 6,
+      "name": "鳥の通り道",
+      "desc": "鳥・タタン",
+      "goal": 300,
+      "pats": [
+        "tatan"
+      ],
+      "patChance": 0.3,
+      "hazard": 0.5,
+      "critters": [
+        "bird"
+      ],
+      "pad": true,
+      "pal": "sunset",
+      "noDopa": true
+    },
+    {
+      "id": "s7",
+      "no": 7,
+      "name": "裏拍の沼",
+      "desc": "裏拍・タタン",
+      "goal": 350,
+      "pats": [
+        "ura",
+        "ura",
+        "tatan"
+      ],
+      "patChance": 0.6,
+      "hazard": 0.2,
+      "critters": [
+        "frog"
+      ],
+      "pad": true,
+      "pal": "night",
+      "noDopa": true
+    },
+    {
+      "id": "s8",
+      "no": 8,
+      "name": "たたんたんの入江",
+      "desc": "たたんたん・タメ・3・3・2",
+      "goal": 350,
+      "pats": [
+        "tatantan",
+        "tame",
+        "s332"
+      ],
+      "patChance": 0.6,
+      "hazard": 0.2,
+      "critters": [
+        "bird"
+      ],
+      "pad": true,
+      "pal": "night",
+      "noDopa": true
+    },
+    {
+      "id": "s9",
+      "no": 9,
+      "name": "4連の急流",
+      "desc": "4連・タッタ・だんだん速く",
+      "goal": 400,
+      "pats": [
+        "yon",
+        "tatta",
+        "accel",
+        "san"
+      ],
+      "patChance": 0.6,
+      "hazard": 0.25,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": true,
+      "pal": "day",
+      "noDopa": true
+    },
+    {
+      "id": "s10",
+      "no": 10,
+      "name": "嵐の湖",
+      "desc": "全部入り・長距離",
+      "goal": 600,
+      "pats": [
+        "ni",
+        "san",
+        "yon",
+        "tatan",
+        "tatantan",
+        "ura",
+        "tame",
+        "s332",
+        "tatta",
+        "accel"
+      ],
+      "patChance": 0.45,
+      "hazard": 0.4,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": true,
+      "pal": "storm",
+      "noDopa": true
+    },
+    {
+      "id": "ta",
+      "ch": true,
+      "name": "タイムアタック",
+      "desc": "300mを最速で",
+      "goal": 300,
+      "pats": [
+        "ni",
+        "san",
+        "yon",
+        "tatan",
+        "tatantan",
+        "ura",
+        "tame",
+        "s332",
+        "tatta",
+        "accel"
+      ],
+      "patChance": 0.35,
+      "hazard": 0.3,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": true,
+      "pal": "sunset",
+      "timeAttack": true,
+      "t2": 17,
+      "t3": 14
+    },
+    {
+      "id": "nm",
+      "ch": true,
+      "name": "ノーミス",
+      "desc": "PERFECT以外で即終了・200m",
+      "goal": 200,
+      "pats": [
+        "ni",
+        "tatan",
+        "ura"
+      ],
+      "patChance": 0.4,
+      "hazard": 0.3,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": false,
+      "pal": "night",
+      "noMiss": true
+    },
+    {
+      "id": "rh",
+      "ch": true,
+      "name": "リズム地獄",
+      "desc": "休みなくリズムが変わる・ドパガキなし・400m",
+      "goal": 400,
+      "pats": [
+        "ni",
+        "san",
+        "yon",
+        "tatan",
+        "tatantan",
+        "ura",
+        "tame",
+        "s332",
+        "tatta",
+        "accel"
+      ],
+      "patChance": 0.85,
+      "gap": 1,
+      "hazard": 0,
+      "critters": [
+        "frog",
+        "bird"
+      ],
+      "pad": true,
+      "pal": "morning",
+      "noDopa": true
+    }
+  ],
+  "palettes": {
+    "day": {
+      "sky": [
+        "#6cc4f5",
+        "#c4e8ff",
+        "#ffeccf"
+      ],
+      "sun": "rgba(255,245,210,.95)",
+      "sunY": 0.42,
+      "ridge": [
+        "#9cc7dd",
+        "#79b08f"
+      ],
+      "water": [
+        "#a9dcf5",
+        "#5fb0dc",
+        "#1a5580"
+      ],
+      "glit": "rgba(255,250,225,.55)",
+      "bg": "#8fd3ff"
+    },
+    "morning": {
+      "sky": [
+        "#8fd0f0",
+        "#e6f4ff",
+        "#fff0d0"
+      ],
+      "sun": "rgba(255,252,230,.95)",
+      "sunY": 0.72,
+      "ridge": [
+        "#b4d6e3",
+        "#8fc29c"
+      ],
+      "water": [
+        "#c8edfa",
+        "#7cc6e6",
+        "#2a6b94"
+      ],
+      "glit": "rgba(255,255,240,.6)",
+      "bg": "#bfe6fb"
+    },
+    "sunset": {
+      "sky": [
+        "#4a5aa8",
+        "#f2906a",
+        "#ffd07a"
+      ],
+      "sun": "rgba(255,196,120,.95)",
+      "sunY": 0.82,
+      "ridge": [
+        "#8a6f9c",
+        "#56566e"
+      ],
+      "water": [
+        "#f4b88e",
+        "#b4708a",
+        "#2a2f5a"
+      ],
+      "glit": "rgba(255,214,150,.7)",
+      "bg": "#f2906a"
+    },
+    "night": {
+      "sky": [
+        "#0b1430",
+        "#1d2d58",
+        "#3a4d7a"
+      ],
+      "sun": "rgba(245,245,255,.95)",
+      "sunY": 0.4,
+      "moon": true,
+      "stars": true,
+      "ridge": [
+        "#283a62",
+        "#1b2a44"
+      ],
+      "water": [
+        "#36537f",
+        "#1d3358",
+        "#081428"
+      ],
+      "glit": "rgba(220,230,255,.45)",
+      "dark": true,
+      "bg": "#1d2d58"
+    },
+    "storm": {
+      "sky": [
+        "#56636f",
+        "#86939d",
+        "#a9b2b9"
+      ],
+      "sun": null,
+      "ridge": [
+        "#66747d",
+        "#4d5c58"
+      ],
+      "water": [
+        "#93a6b2",
+        "#53697a",
+        "#1c2e3c"
+      ],
+      "glit": null,
+      "rain": true,
+      "bg": "#86939d"
+    }
+  }
+}

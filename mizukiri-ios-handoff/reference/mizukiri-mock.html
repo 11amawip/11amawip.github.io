@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>みずきり（試作）｜開発中のりゃまさん</title>
+<link rel="icon" href="../../img/avatar.png">
+<meta name="robots" content="noindex">
+<meta name="description" content="石が水面にふれる瞬間にタップ！ PERFECTなら減速しない水切りゲームの試作。">
+<meta name="theme-color" content="#8fd3ff">
+<style>
+  :root { --ink:#16324a; --gold:#ffb800; --perfect:#ff7a3d; --good:#2f9be0; --miss:#7a8a99; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#8fd3ff; color:var(--ink);
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:none; overscroll-behavior:none; }
+  button { font-family:inherit; color:inherit; }
+  canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  [hidden] { display:none !important; }
+
+  .hud { position:fixed; top:max(10px, env(safe-area-inset-top)); left:0; right:0; padding:0 16px;
+    display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; font-weight:900; }
+  .hud small { display:block; font-size:11px; letter-spacing:.15em; opacity:.65; }
+  .dist { font-size:34px; font-variant-numeric:tabular-nums; text-shadow:0 2px 0 rgba(255,255,255,.7); white-space:nowrap; }
+  .dist span { font-size:18px; margin-left:2px; }
+  .speed { font-size:13px; opacity:.75; font-variant-numeric:tabular-nums; }
+  .speed.down { color:#e0602f; opacity:1; }
+  .right { text-align:right; font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .combo { margin-top:2px; font-size:20px; color:var(--perfect); opacity:0; transition:opacity .15s, transform .08s; transform-origin:left center; }
+  .combo.on { opacity:1; }
+  .combo.pop { transform:scale(1.25); }
+
+  .gauge { flex:0 1 180px; text-align:center; margin-top:4px; }
+  .glabel { font-size:12px; letter-spacing:.05em; margin-bottom:4px; white-space:nowrap; }
+  .gbar { height:14px; border-radius:99px; background:rgba(255,255,255,.6); box-shadow:inset 0 1px 3px rgba(0,40,80,.25); overflow:hidden; }
+  .gfill { height:100%; width:0; border-radius:99px; background:linear-gradient(90deg,#ffb800,#ff7a3d); transition:width .15s; }
+  .gauge.full .gfill { background:linear-gradient(90deg,#ff3d6e,#ffb800,#1fc46b,#2f9be0,#a259ff,#ff3d6e); background-size:200% 100%; animation:slide .6s linear infinite; }
+  .gauge.on .gfill { transition:none; background:linear-gradient(90deg,#ff3d6e,#ffb800,#1fc46b,#2f9be0,#a259ff,#ff3d6e); background-size:200% 100%; animation:slide .4s linear infinite; }
+  @keyframes slide { to { background-position:-200% 0; } }
+  @keyframes rainbowText { 0% { color:#ff3d6e; } 25% { color:#ffb800; } 50% { color:#1fc46b; } 75% { color:#2f9be0; } 100% { color:#ff3d6e; } }
+
+  .tools { position:fixed; bottom:max(12px, env(safe-area-inset-bottom)); right:14px; display:flex; gap:8px; }
+  .iconbtn { appearance:none; border:0; width:42px; height:42px; border-radius:50%; font-size:18px; cursor:pointer;
+    background:rgba(255,255,255,.75); box-shadow:0 2px 8px rgba(0,40,80,.15); display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; padding:16px;
+    background:rgba(20,60,90,.35); }
+  .card { width:100%; max-width:420px; max-height:100%; overflow-y:auto; touch-action:pan-y; text-align:center;
+    background:rgba(255,255,255,.95); border-radius:24px; padding:22px 20px; box-shadow:0 12px 40px rgba(0,40,80,.25); }
+  h1 { margin:0 0 4px; font-size:30px; letter-spacing:.05em; }
+  .tag { display:inline-block; font-size:11px; font-weight:800; padding:3px 10px; border-radius:99px; background:#e4f3ff; color:var(--good); margin-bottom:12px; }
+  ol { text-align:left; padding-left:1.4em; margin:0 0 16px; line-height:1.65; font-size:14px; }
+  ol b { color:var(--perfect); }
+  .btn { appearance:none; border:0; border-radius:999px; padding:14px 44px; font-size:20px; font-weight:900; cursor:pointer;
+    color:#fff; background:linear-gradient(180deg,#4fb6f5,#2f8fd6); box-shadow:0 6px 0 #1f6ea8; }
+  .btn:active { transform:translateY(3px); box-shadow:0 3px 0 #1f6ea8; }
+  .big { font-size:52px; font-weight:900; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .big span { font-size:22px; }
+  .newbest { color:var(--perfect); font-weight:900; animation:pulse .7s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform:scale(1.12); } }
+  .stats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; margin:16px 0; }
+  .stats div { background:#f1f7fc; border-radius:14px; padding:8px 2px; font-size:11px; }
+  .stats b { display:block; font-size:22px; }
+  .hint { font-size:13px; opacity:.8; margin:0 0 16px; min-height:1.2em; }
+  .card { color:#16324a; }
+  body.dark { --ink:#eef6ff; }
+  body.dark .dist { text-shadow:0 2px 0 rgba(0,0,0,.45); }
+  body.dark .gbar { background:rgba(255,255,255,.25); }
+  .gauge.nodopa .glabel, .gauge.nodopa .gbar { display:none; }
+  .mname { font-size:11px; margin-top:5px; opacity:.75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  details { text-align:left; font-size:14px; margin:0 0 4px; background:#f1f7fc; border-radius:14px; padding:8px 12px; }
+  details ol { margin:8px 0 4px; }
+  summary { cursor:pointer; font-weight:900; }
+  .sec { font-size:12px; font-weight:900; letter-spacing:.12em; opacity:.55; margin:14px 0 6px; text-align:left; }
+  .modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .mode { appearance:none; border:0; border-radius:16px; padding:9px 10px; background:#f1f7fc; cursor:pointer; text-align:left;
+    font-weight:900; font-size:14px; line-height:1.3; box-shadow:0 3px 0 #d3e4f1; color:#16324a; }
+  .mode:active { transform:translateY(2px); box-shadow:0 1px 0 #d3e4f1; }
+  .mode small { display:block; font-size:11px; opacity:.7; font-weight:700; }
+  .mode .st { display:block; color:#ffb800; letter-spacing:.08em; font-size:13px; }
+  .mode.wide { grid-column:1 / -1; text-align:center; font-size:20px; color:#fff;
+    background:linear-gradient(180deg,#4fb6f5,#2f8fd6); box-shadow:0 4px 0 #1f6ea8; }
+  .mode.wide small { opacity:.9; }
+  .mode.ch { background:#fff4e6; box-shadow:0 3px 0 #f3d9b8; }
+  .rhead { font-size:28px; font-weight:900; margin:0; }
+  .rhead.ok { color:#1d9a4a; } .rhead.ng { color:#7a8a99; }
+  .rmode { font-size:12px; opacity:.6; font-weight:800; margin-bottom:2px; }
+  .stars { font-size:32px; color:#ffb800; letter-spacing:.12em; line-height:1.2; }
+  .btns { display:flex; flex-wrap:wrap; gap:12px 10px; justify-content:center; }
+  .btns .btn { padding:12px 22px; font-size:17px; }
+  .btn.sub { background:#e4f3ff; color:#2f8fd6; box-shadow:0 6px 0 #b9d9f2; }
+  .btn.sub:active { box-shadow:0 3px 0 #b9d9f2; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud">
+  <div>
+    <small>きょり</small>
+    <div class="dist" id="dist">0.0<span>m</span></div>
+    <div class="speed" id="speed">0 km/h</div>
+    <div class="combo" id="combo"></div>
+  </div>
+  <div class="gauge" id="gauge">
+    <div class="glabel" id="glabel">ドパガキゲージ</div>
+    <div class="gbar"><div class="gfill" id="gfill"></div></div>
+    <div class="mname" id="mname"></div>
+  </div>
+  <div class="right">
+    <div><small>はねた回数</small><span id="skips">0</span></div>
+    <div style="margin-top:6px"><small id="bestLbl">ベスト</small><span id="best">0.0</span> m</div>
+    <div style="margin-top:6px" id="timeRow" hidden><small>タイム</small><span id="time">0.0</span> 秒</div>
+  </div>
+</div>
+
+<div class="tools">
+  <button class="iconbtn" id="menuBtn" aria-label="モード選択へ">☰</button>
+  <button class="iconbtn" id="soundBtn" aria-label="音のオン・オフ">🔊</button>
+  <a class="iconbtn" href="../../" aria-label="トップページへ">🏠</a>
+</div>
+
+<div class="overlay" id="title">
+  <div class="card">
+    <h1>みずきり</h1>
+    <div class="tag">試作版</div>
+    <details>
+      <summary>あそびかた</summary>
+      <ol>
+        <li>画面を<b>長押し</b>するとパワーゲージが動きます。<b>MAX</b>で離して投げよう</li>
+        <li>石が<b>水面にふれる瞬間</b>にタップ！ <b>PERFECT</b>なら減速しません</li>
+        <li>ちょっとずれると少し減速、大きくずれるともっと減速。遅くなりすぎると沈みます</li>
+        <li>ときどき<b>リズムが変わる</b>！ 2連・3連・タタン・裏拍・たたんたん…。<b>紫の輪</b>の並びとカチカチ鳴る拍を手がかりに</li>
+        <li><b>カエルや鳥</b>が来たら、<b>赤い輪</b>の着水を PERFECT でとびこえよう。失敗するとぶつかって減速</li>
+        <li>たまに水面に<b>葉っぱ</b>が浮かぶ。その上に PERFECT で着水すると<b>全回復</b></li>
+        <li>PERFECT で<b>ドパガキゲージ</b>がたまる。満タンで<b>ドパガキモード</b>！ タップなしで高速に跳ねて、おじゃまもはね飛ばします</li>
+      </ol>
+    </details>
+    <div class="modes" id="modes"></div>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="card">
+    <div class="rmode" id="rMode"></div>
+    <div class="rhead" id="rHead" hidden></div>
+    <div class="stars" id="rStars" hidden></div>
+    <div class="newbest" id="newBest" hidden>ベスト更新！</div>
+    <div class="big" id="rDist">0.0<span>m</span></div>
+    <div class="stats">
+      <div><b id="rSkips">0</b>はねた</div>
+      <div><b id="rPerfect">0</b>PERFECT</div>
+      <div><b id="rCombo">0</b>最大コンボ</div>
+      <div><b id="rDopa">0</b>ドパガキ</div>
+    </div>
+    <p class="hint" id="rHint"></p>
+    <div class="btns">
+      <button class="btn" id="retryBtn">もう一回</button>
+      <button class="btn" id="nextBtn" hidden>次へ ▶</button>
+      <button class="btn sub" id="menuBtn2">モード選択</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  // ---------- tuning ----------
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+  const G = 20;                 // gravity (m/s^2)
+  const START = { x: 0.4, y: 0.35 };   // x = forward distance (m), y = height (m)
+  const THROW_ANG = 16;         // fixed launch angle (deg)
+  const CHARGE_PERIOD = 0.9;    // seconds for the power gauge to go 0 -> MAX
+  const MAX_ZONE = 0.9;         // power at or above this counts as MAX
+  const CAM_H = 1.3, CAM_BACK = 5;
+
+  // timing windows (seconds from the moment the stone touches the water)
+  const PERFECT = 0.05;         // no slowdown
+  const NEAR = 0.08;            // "ちょいはや / ちょいおそ": small slowdown
+  const FAR = 0.13;             // "はやい / おそい": bigger slowdown; beyond this = miss
+  const EARLY_BAND = 0.4;       // a tap this soon before impact (outside FAR) is "too early"
+  const TAP_GRACE = 0.06;
+  const LENIENT = 2;            // the first landing after ドパガキモード: every timing window is this many times wider
+
+  const END_VY = 1.6, END_VX = 2.5;    // slower than this and the stone skims to a stop and sinks
+  const HOP_OVER_VY = 4.8;      // a PERFECT on the red ring launches at least this high
+  const HAZARD_GAP = 3;
+
+  const GAUGE_PER_PERFECT = 1 / 14;   // PERFECTs needed to fill the ドパガキゲージ: 14
+  const GAUGE_KEEP_ON_MISS = 0.4;     // anything but PERFECT keeps only 40% of the gauge
+  const CHAIN_GAP = 3;          // normal landings between two rhythm patterns
+  const PAT_MIN_HOP = 0.15, PAT_MAX_VY = 11;   // a pattern is skipped if a hop would be shorter than this (s) or higher than this
+  const PAD_CHANCE = 0.1, PAD_GAP = 10, PAD_MIN_DOWN = 0.15;   // recovery leaf: rare, only when 15%+ slower, 10+ bounces apart
+  const DOPA_TIME = 6;          // seconds of auto high-speed skipping
+  const DOPA_VY = 3.0, DOPA_VX_MIN = 22, DOPA_VX_MAX = 34;
+  const DOPA_RAMP = 1.5;        // last seconds of the mode: speed and hop height blend back to normal
+  const BEST_KEY = 'mizukiri.best2', PROG_KEY = 'mizukiri.progress';
+
+  // rhythm patterns: each number is the length of one hop, in beats (1 = a normal hop)
+  const PATTERNS = {
+    ni:    { name: '2連',        seq: [1 / 3] },
+    san:   { name: '3連',        seq: [1 / 3, 1 / 3] },
+    yon:   { name: '4連',        seq: [1 / 4, 1 / 4, 1 / 4] },
+    tatan: { name: 'タタン',      seq: [1 / 2, 1 / 2] },
+    tatantan: { name: 'たたんたん', seq: [1 / 2, 3 / 2] },
+    ura:   { name: '裏拍',        seq: [1 / 2, 1, 1, 1 / 2] },
+    tame:  { name: 'タメ',        seq: [3 / 2] },
+    s332:  { name: '3・3・2',     seq: [3 / 4, 3 / 4, 1 / 2] },
+    tatta: { name: 'タッタ',      seq: [3 / 4, 1 / 4, 3 / 4, 1 / 4] },
+    accel: { name: 'だんだん速く', seq: [3 / 4, 1 / 2, 1 / 3, 1 / 4] },
+  };
+  const ALL_PATS = Object.keys(PATTERNS);
+  const BOTH = ['frog', 'bird'];
+  // modes: goal = meters to the finish (null = endless)
+  const MODES = [
+    { id: 'endless', name: 'エンドレス', desc: 'どこまでも。全部入り', goal: null, pats: ALL_PATS, patChance: 0.4, hazard: 0.35, critters: BOTH, pad: true, pal: 'day' },
+    { id: 's1',  no: 1,  name: 'はじめの一投',   desc: 'まずはタイミングだけ',   goal: 120, pats: [], patChance: 0, hazard: 0, critters: BOTH, pad: false, pal: 'morning', noDopa: true },
+    { id: 's2',  no: 2,  name: '2連デビュー',    desc: '2連',                 goal: 180, pats: ['ni'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'morning', noDopa: true },
+    { id: 's3',  no: 3,  name: '3連の小川',      desc: '2連・3連',             goal: 220, pats: ['ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'day', noDopa: true },
+    { id: 's4',  no: 4,  name: 'カエルの池',     desc: 'カエル・2連',          goal: 250, pats: ['ni'], patChance: 0.3, hazard: 0.5, critters: ['frog'], pad: true, pal: 'day', noDopa: true },
+    { id: 's5',  no: 5,  name: 'タタンの浅瀬',   desc: 'タタン・2連・3連',      goal: 280, pats: ['tatan', 'ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'sunset', noDopa: true },
+    { id: 's6',  no: 6,  name: '鳥の通り道',     desc: '鳥・タタン',            goal: 300, pats: ['tatan'], patChance: 0.3, hazard: 0.5, critters: ['bird'], pad: true, pal: 'sunset', noDopa: true },
+    { id: 's7',  no: 7,  name: '裏拍の沼',       desc: '裏拍・タタン',          goal: 350, pats: ['ura', 'ura', 'tatan'], patChance: 0.6, hazard: 0.2, critters: ['frog'], pad: true, pal: 'night', noDopa: true },
+    { id: 's8',  no: 8,  name: 'たたんたんの入江', desc: 'たたんたん・タメ・3・3・2', goal: 350, pats: ['tatantan', 'tame', 's332'], patChance: 0.6, hazard: 0.2, critters: ['bird'], pad: true, pal: 'night', noDopa: true },
+    { id: 's9',  no: 9,  name: '4連の急流',      desc: '4連・タッタ・だんだん速く', goal: 400, pats: ['yon', 'tatta', 'accel', 'san'], patChance: 0.6, hazard: 0.25, critters: BOTH, pad: true, pal: 'day', noDopa: true },
+    { id: 's10', no: 10, name: '嵐の湖',         desc: '全部入り・長距離',       goal: 600, pats: ALL_PATS, patChance: 0.45, hazard: 0.4, critters: BOTH, pad: true, pal: 'storm', noDopa: true },
+    { id: 'ta',  ch: true, name: 'タイムアタック', desc: '300mを最速で',        goal: 300, pats: ALL_PATS, patChance: 0.35, hazard: 0.3, critters: BOTH, pad: true, pal: 'sunset', timeAttack: true, t2: 17, t3: 14 },
+    { id: 'nm',  ch: true, name: 'ノーミス',       desc: 'PERFECT以外で即終了・200m', goal: 200, pats: ['ni', 'tatan', 'ura'], patChance: 0.4, hazard: 0.3, critters: BOTH, pad: false, pal: 'night', noMiss: true },
+    { id: 'rh',  ch: true, name: 'リズム地獄',     desc: '休みなくリズムが変わる・ドパガキなし・400m', goal: 400, pats: ALL_PATS, patChance: 0.85, gap: 1, hazard: 0, critters: BOTH, pad: true, pal: 'morning', noDopa: true },
+  ];
+  let cfg = MODES[0];
+  let prog = {};
+  try { prog = JSON.parse(store.get(PROG_KEY) || '{}') || {}; } catch (e) { prog = {}; }
+
+  // slowdown for a given timing offset: e = bounce kept, vxMul = speed kept
+  function grade(off, sc = 1) {
+    const a = Math.abs(off) / sc, early = off < 0;      // a wider window = the same grades for a scaled offset
+    if (a <= PERFECT) return { kind: 'perfect', label: 'PERFECT!', color: '#ff7a3d', e: 1, vxMul: 1 };
+    if (a <= NEAR) {
+      const t = (a - PERFECT) / (NEAR - PERFECT);
+      return { kind: 'near', label: early ? 'ちょいはや' : 'ちょいおそ', color: '#2f9be0', e: 0.92 - 0.06 * t, vxMul: 0.95 - 0.045 * t };
+    }
+    if (a <= FAR) {
+      const t = (a - NEAR) / (FAR - NEAR);
+      return { kind: 'far', label: early ? 'はやい' : 'おそい', color: '#5b7f99', e: 0.81 - 0.1 * t, vxMul: 0.875 - 0.075 * t };
+    }
+    return { kind: 'miss', label: !isFinite(off) ? 'ミス' : (early ? 'はやすぎ' : 'おそすぎ'), color: '#7a8a99', e: 0.55, vxMul: 0.68 };
+  }
+  // how much speed survives hitting a frog / bird, by how far the red-ring landing was off
+  function hitKeep(a) { return a <= NEAR ? 0.78 : a <= FAR ? 0.63 : 0.5; }
+
+  const reduceMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // ---------- canvas ----------
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  let W, H, DPR, F, horY;
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    F = Math.min(H * 0.95, W * 1.6);
+    horY = H * 0.36;
+  }
+  addEventListener('resize', resize); resize();
+
+  // ---------- dom ----------
+  const $ = id => document.getElementById(id);
+  const elDist = $('dist'), elSpeed = $('speed'), elSkips = $('skips'), elBest = $('best'), elCombo = $('combo');
+  const elGauge = $('gauge'), elGFill = $('gfill'), elGLabel = $('glabel'), elTime = $('time');
+  let best = parseFloat(store.get(BEST_KEY) || '0') || 0;
+  elBest.textContent = best.toFixed(1);
+
+  // ---------- audio ----------
+  let AC = null, muted = store.get('mizukiri.mute') === '1';
+  $('soundBtn').textContent = muted ? '🔇' : '🔊';
+  $('soundBtn').addEventListener('click', e => {
+    e.stopPropagation(); muted = !muted; store.set('mizukiri.mute', muted ? '1' : '0');
+    $('soundBtn').textContent = muted ? '🔇' : '🔊';
+  });
+  function ac() {
+    if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
+    if (AC.state === 'suspended') AC.resume();
+    return AC;
+  }
+  function tone(freq, dur, type = 'sine', vol = 0.18, bend = 1.4) {
+    if (muted) return; const a = ac(); if (!a) return;
+    const t = a.currentTime, o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * bend, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, vol, freq, q = 1) {
+    if (muted) return; const a = ac(); if (!a) return;
+    const t = a.currentTime, len = Math.max(1, Math.floor(a.sampleRate * dur));
+    const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; g.gain.value = vol;
+    src.connect(f).connect(g).connect(a.destination); src.start(t);
+  }
+  function chord(root, semis, vol) { for (const k of semis) tone(root * Math.pow(2, k / 12), 0.26, 'triangle', vol / semis.length * 1.6, 1.02); }
+  const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+
+  // ---------- game state ----------
+  let mode = 'title';           // title | aim | fly | slide | sink | result
+  const st = { x: START.x, y: START.y, vx: 0, vy: 0, spin: 0 };
+  let gameTime = 0, lastWall = performance.now();
+  let charging = false, chargeT = 0;
+  let tapUsed, pending, earlyFail, touchStart, impactVy, lastBounceT, restoreVy;
+  let hopVy = null, awaiting = null, endingNext = false, easeVx = null, lenient = false;
+  let hudCache = '';   // exact speed the current hop will hit the water with (a parabola lands as fast as it left)
+  let bounces, perfects, combo, maxCombo, sinkT, slideRip, dopaCount;
+  let gauge = 0, dopaOn = false, dopaT = 0, preVx = 0, preVy = 0, dopaHits = 0, dopaVx = 0, dopaFx = 0, easeRate = 6;
+  let hazard = null, lastHazardAt = 0;
+  let peakVx = 0, peakVy = 0, chain = null, lastChainEnd = 0, pad = null, lastPadAt = 0;
+  let throwT = 0, goalDone = false, goalT = 0, finishTime = 0, failNoMiss = false;
+  let camZ = 0, shake = 0, flashA = 0, lastFlash = -9, punch = 0;
+  const ripples = [], parts = [], pops = [], confetti = [], trail = [];
+
+  function resetRound() {
+    Object.assign(st, { x: START.x, y: START.y, vx: 0, vy: 0, spin: 0 });
+    charging = false; chargeT = 0;
+    tapUsed = false; pending = null; earlyFail = false; touchStart = 0; impactVy = 0; lastBounceT = -1; restoreVy = 0; hopVy = null; awaiting = null; endingNext = false; easeVx = null; lenient = false;
+    bounces = 0; perfects = 0; combo = 0; maxCombo = 0; sinkT = 0; slideRip = 0; dopaCount = 0;
+    gauge = 0; dopaOn = false; dopaT = 0; dopaHits = 0; dopaFx = 0; easeRate = 6;
+    hazard = null; lastHazardAt = 0;
+    peakVx = 0; peakVy = 0; chain = null; lastChainEnd = 0; pad = null; lastPadAt = 0;
+    throwT = 0; goalDone = false; goalT = 0; finishTime = 0; failNoMiss = false; dopaHitsTotal = 0;
+    flashA = 0; punch = 0; camZ = aimCamZ();
+    ripples.length = parts.length = pops.length = confetti.length = trail.length = 0;
+    mode = 'aim'; updateHud();
+  }
+
+  function aimCamZ() { return START.x - 2.6; }
+  function tti() {
+    if (st.y <= 0) return 0;
+    return (st.vy + Math.sqrt(st.vy * st.vy + 2 * G * st.y)) / G;
+  }
+
+  // ---------- launch: hold to run the power gauge, release to throw ----------
+  function chargePower() {
+    const ph = (chargeT / CHARGE_PERIOD) % 2;
+    return ph < 1 ? ph : 2 - ph;
+  }
+  function throwStone() {
+    let power = chargePower();
+    const isMax = power >= MAX_ZONE;
+    if (isMax) { power = 1; popText('MAX!', st.x, 1.7, '#ff7a3d', 26); tone(700, 0.12, 'sine', 0.15, 1.6); }
+    const v = 9 + 13 * power, r = THROW_ANG * Math.PI / 180;
+    st.vx = v * Math.cos(r); st.vy = v * Math.sin(r);
+    hopVy = Math.sqrt(st.vy * st.vy + 2 * G * START.y);
+    peakVx = st.vx; peakVy = hopVy;
+    charging = false; mode = 'fly'; throwT = gameTime;
+    noise(0.18, 0.25, 1800, 0.7);
+  }
+
+  // ---------- taps ----------
+  // The stone never waits on the water: it always bounces the instant it lands.
+  // An early tap is judged at the landing; a late tap (or none) is judged just after,
+  // and the result is blended into the hop that is already under way.
+  function onTap(eventStamp) {
+    if (dopaOn || mode !== 'fly') return;    // auto mode: taps don't matter
+    const lag = Math.min(0.05, Math.max(0, (eventStamp - lastWall) / 1000));
+    const now = gameTime + lag;
+    if (awaiting) { finalize(now - awaiting.t0); return; }        // late tap for the landing that just happened
+    if (tapUsed || now - lastBounceT < TAP_GRACE) return;
+    const t = tti() - lag, sc = lenient ? LENIENT : 1;
+    if (t <= FAR * sc) { tapUsed = true; pending = -t; }            // early tap: judged at the landing
+    else if (!lenient && t <= EARLY_BAND) { tapUsed = true; earlyFail = true; }   // (never "too early" right after ドパガキ)
+  }
+
+  // ---------- landing ----------
+  const chainLast = () => chain.start + chain.seq.length;          // the landing that closes the pattern
+  const inPattern = k => chain && k >= chain.start && k < chainLast();   // the hop after landing k is part of the pattern
+  const patVy = (k, base) => Math.min(PAT_MAX_VY, base * chain.seq[k - chain.start]);
+  function onImpact() {
+    addRipple(st.x, 0.6);
+    if (dopaOn) return autoBounce();
+    bounces++;
+    if (endingNext) { endingNext = false; chain = null; mode = 'slide'; st.y = 0; st.vy = 0; if (easeVx !== null) { st.vx = easeVx; easeVx = null; } return; }
+    const k = bounces;
+    let base = Math.max(Math.abs(impactVy), restoreVy); restoreVy = 0;
+    // inside a rhythm pattern the stone carries its normal hop height in chain.base
+    if (chain && k === chain.start) { chain.base = base; chain.t0 = touchStart; chain.T = 2 * base / G; chain.beat = 1; }
+    else if (chain && k > chain.start && k <= chainLast()) base = chain.base;
+    if (pad && !pad.landed && pad.check === k) { pad.landed = true; pad.z = st.x; pad.t = 0; }
+    const planned = inPattern(k) ? patVy(k, base) : base;
+    // bounce right away as if PERFECT; the real judgement adjusts it
+    awaiting = { t0: touchStart, vyIn: base, vxIn: st.vx, planned, sc: lenient ? LENIENT : 1 };
+    lenient = false;
+    mode = 'fly'; st.y = 0.0001; st.vy = planned; hopVy = planned;
+    tapUsed = false;
+    if (earlyFail) return finalize(-1);
+    if (pending !== null) return finalize(pending);
+  }
+
+  function finalize(off) {
+    const aw = awaiting; awaiting = null;
+    const k = bounces;
+    const g = grade(off, aw.sc), perfect = g.kind === 'perfect';
+    const isCheck = hazard && !hazard.checked && hazard.check === k;
+    if (isCheck) { hazard.checked = true; hazard.cleared = perfect; hazard.offA = perfect ? 0 : Math.abs(off) / aw.sc; }
+
+    if (!perfect && cfg.noMiss) failNoMiss = true;
+    if (perfect) {
+      combo++; perfects++; maxCombo = Math.max(maxCombo, combo);
+      const semis = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
+      tone(520 * Math.pow(2, semis[Math.min(combo - 1, semis.length - 1)] / 12), 0.16, 'sine', 0.2, 1.25);
+      buzz(12);
+      if (!cfg.noDopa) gauge = Math.min(1, gauge + GAUGE_PER_PERFECT);
+    } else {
+      combo = 0;
+      gauge *= GAUGE_KEEP_ON_MISS;
+      tone(g.kind === 'near' ? 380 : g.kind === 'far' ? 300 : 200, 0.14, 'triangle', 0.14, 0.9);
+    }
+    popText(g.label, st.x, 0.9, g.color, perfect ? 26 : 20);
+    if (failNoMiss) popText('ノーミス失敗…', st.x, 1.7, '#e0402f', 20);
+    else if (!perfect) popText('減速 −' + Math.round((1 - g.vxMul) * 100) + '%', st.x, 1.7, '#5b6b7a', 15);
+    noise(0.12, 0.25, 900, 1.2);
+    addRipple(st.x - st.vx * (gameTime - aw.t0), perfect ? 1.3 : 1.0);
+    splash(st.x, perfect ? 10 : 6, aw.vyIn * 0.35);
+
+    // continue the hop on the judged trajectory: same position, new velocity
+    let baseOut = aw.vyIn * g.e;              // the normal hop height, after any slowdown
+    let vxOut = aw.vxIn * g.vxMul;
+    const onPad = pad && pad.landed && !pad.done && pad.check === k;
+    if (onPad) {
+      pad.done = true;
+      if (perfect) {                          // PERFECT on the leaf: back to the best speed and height of this run
+        pad.used = true;
+        baseOut = Math.max(baseOut, peakVy); vxOut = Math.max(vxOut, peakVx);
+        popText('全回復！', st.x, 1.7, '#1d9a4a', 24);
+        setTimeout(() => chord(660, [0, 4, 7, 12], 0.3), 60);
+        splash(st.x, 14, 3.5);
+      } else popText('おしい！ 葉っぱはPERFECTで', st.x, 1.7, '#5b6b7a', 15);
+    }
+    let launch = baseOut;
+    if (inPattern(k)) { chain.base = baseOut; launch = patVy(k, baseOut); if (!perfect) chain.tick = false; }
+    else if (chain && k === chainLast()) { chain = null; lastChainEnd = k; }
+    if (isCheck && perfect) launch = Math.max(launch, HOP_OVER_VY);
+    const tau = Math.max(0, gameTime - aw.t0);
+    easeVx = vxOut;
+    if (launch !== aw.planned) {
+      st.vy = launch - G * tau;
+      hopVy = launch;     // the next landing bounces off the judged speed exactly, so heights never drift
+    }
+    lastBounceT = gameTime;
+    tapUsed = false; pending = null; earlyFail = false;
+
+    if (perfect && gauge >= 1) startDopa(baseOut);
+    else if (failNoMiss || baseOut < END_VY || easeVx < END_VX) { endingNext = true; chain = null; }    // too slow: skims to a stop at the next landing
+    else if (!chain) {
+      maybeSpawnHazard();
+      if (!hazard || hazard.passed) maybeSpawnChain(baseOut);
+      if (!chain && (!hazard || hazard.passed)) maybeSpawnPad();
+    }
+    updateHud(true);
+  }
+
+  function maybeSpawnPad() {
+    if (!cfg.pad || (pad && !pad.landed)) return;
+    if (bounces - lastPadAt < PAD_GAP || tti() < 0.3) return;
+    if ((easeVx ?? st.vx) > peakVx * (1 - PAD_MIN_DOWN) || Math.random() > PAD_CHANCE) return;
+    pad = { check: bounces + 1, landed: false, done: false, used: false, z: 0, t: 0 };
+    lastPadAt = bounces;
+    popText('葉っぱだ！ PERFECTで全回復', st.x, 1.7, '#1d9a4a', 16);
+  }
+
+  // rhythm patterns: from the next landing the hops follow the pattern, then the normal beat comes back
+  function maybeSpawnChain(baseVy) {
+    if (!cfg.pats.length || bounces < 3 || bounces - lastChainEnd < (cfg.gap || CHAIN_GAP) || tti() < 0.35 || Math.random() > cfg.patChance) return;
+    const T = 2 * baseVy / G;
+    const ok = cfg.pats.filter(id => {
+      const q = PATTERNS[id].seq;
+      return Math.min(...q) * T >= PAT_MIN_HOP && Math.max(...q) * baseVy <= PAT_MAX_VY;
+    });
+    if (!ok.length) return;
+    const id = ok[Math.floor(Math.random() * ok.length)], pt = PATTERNS[id];
+    chain = { id, name: pt.name, seq: pt.seq, start: bounces + 1, base: 0, t0: null, T, beat: 1, tick: true };
+    popText('♪ ' + pt.name + '！', st.x, 1.7, '#8a3ffc', 24);
+    // play the rhythm once, quickly, as a preview
+    let at = 0;
+    for (let i = 0; i <= pt.seq.length; i++) {
+      setTimeout(() => tone(990, 0.05, 'square', 0.05, 1), at * 1000);
+      if (i < pt.seq.length) at += pt.seq[i] * 0.22;
+    }
+  }
+
+  // ---------- ドパガキモード ----------
+  const PRAISE = ['いいね！', 'うまい！', 'すごい！', 'やばい！', 'えぐい！', '神！', '天才！', '優勝！', '人間やめてる', '伝説！！', '宇宙一！！'];
+  function startDopa(vyAfter) {
+    dopaOn = true; dopaT = DOPA_TIME; dopaCount++; dopaHits = 0;
+    preVx = easeVx ?? st.vx; preVy = Math.max(vyAfter, END_VY + 0.5);
+    dopaVx = Math.min(DOPA_VX_MAX, Math.max(DOPA_VX_MIN, preVx * 1.8));
+    easeVx = dopaVx; easeRate = 4;
+    endingNext = false; chain = null; pad = null;
+    mode = 'fly'; st.vy = Math.min(st.vy, DOPA_VY); hopVy = Math.sqrt(st.vy * st.vy + 2 * G * Math.max(0, st.y));
+    for (let i = 0; i < 8; i++) setTimeout(() => tone(330 * Math.pow(2, i / 4), 0.12, 'sawtooth', 0.06, 1.3), i * 45);
+    confettiBurst(70); flash(0.3); buzz(60);
+    maybeSpawnHazard();
+  }
+  function autoBounce() {
+    bounces++; dopaHits++;
+    addRipple(st.x, 1.3); splash(st.x, 12, 3);
+    chord(440 * Math.pow(2, (dopaHits % 12) / 12), [0, 4, 7], 0.26);
+    noise(0.1, 0.2, 1200, 1);
+    if (dopaT > DOPA_RAMP * 0.5) {
+      popText(PRAISE[Math.min(PRAISE.length - 1, Math.floor(dopaHits / 2))], st.x, 1.7, 'rainbow', 22 + Math.min(14, dopaHits));
+      confettiBurst(18); flash(0.18);
+      if (!reduceMotion) punch = 0.05;
+    }
+    buzz(10);
+    lastBounceT = gameTime; tapUsed = false; pending = null; earlyFail = false;
+    const postVx = Math.max(preVx * 1.05, END_VX + 1);              // a little bonus speed is kept
+    const ramp = Math.max(0, Math.min(1, 1 - dopaT / DOPA_RAMP));    // 0 = full speed, 1 = back to normal
+    const ease = ramp * ramp * (3 - 2 * ramp);
+    const vy = DOPA_VY + (preVy - DOPA_VY) * ease;
+    easeVx = dopaVx + (postVx - dopaVx) * ease; easeRate = 3;
+    mode = 'fly'; st.y = 0.0001; st.vy = vy; hopVy = vy;
+    if (dopaT <= 0) { peakVx = Math.max(peakVx, postVx); endDopa(); }          // this hop is already a normal one; the next landing is the player's
+    else if (dopaT > DOPA_RAMP) maybeSpawnHazard();
+    updateHud(true);
+  }
+  function endDopa() {
+    dopaOn = false; gauge = 0;
+    dopaHitsTotal += dopaHits;
+    lenient = true;                 // the player's first landing back is judged generously
+    if (hazard && !hazard.passed) hazard = null;
+    tapUsed = false; pending = null; earlyFail = false;
+    tone(520, 0.15, 'sine', 0.1, 0.8);
+  }
+  function flash(a) {
+    if (reduceMotion) return;
+    if (gameTime - lastFlash > 0.35) { flashA = a; lastFlash = gameTime; }   // at most ~3 flashes a second
+  }
+  function confettiBurst(n) {
+    for (let i = 0; i < n; i++) confetti.push({
+      x: W / 2 + (Math.random() - 0.5) * W * 0.3, y: horY - 20, vx: (Math.random() - 0.5) * W * 1.4, vy: -200 - Math.random() * 500,
+      r: Math.random() * 6, vr: (Math.random() - 0.5) * 16, w: 6 + Math.random() * 6, hue: Math.random() * 360, t: 0 });
+  }
+
+  // ---------- hazards: a frog or bird crosses the path ----------
+  function maybeSpawnHazard() {
+    if (hazard || chain || !cfg.hazard) return;
+    const t = tti(), landZ = st.x + st.vx * t;
+    let zc, check;
+    if (dopaOn) {
+      if (Math.random() > 0.6) return;
+      zc = landZ + st.vx * 0.12; check = -1;
+    } else {
+      if (bounces < 2 || bounces - lastHazardAt < HAZARD_GAP || t < 0.3 || Math.random() > cfg.hazard) return;
+      // cross where a hop-over PERFECT would be near its peak
+      const vx = easeVx ?? st.vx;
+      zc = st.x + vx * t + vx * Math.max(hopVy ?? st.vy, HOP_OVER_VY) / G; check = bounces + 1;
+    }
+    const side = Math.random() < 0.5 ? -1 : 1;
+    hazard = { type: cfg.critters[Math.floor(Math.random() * cfg.critters.length)], zc, side, kx: 4.5 / (zc - st.x), check,
+               checked: dopaOn, cleared: false, passed: false, knocked: false, knockT: 0, offA: 1 };
+    lastHazardAt = bounces;
+    if (!dopaOn) {
+      popText(hazard.type === 'frog' ? 'カエルだ！' : '鳥だ！', st.x, 1.7, '#e0402f', 20);
+      tone(880, 0.08, 'square', 0.08, 1); setTimeout(() => tone(880, 0.08, 'square', 0.08, 1), 120);
+    }
+  }
+  // its sideways position follows the stone's progress, so the crossing always lines up with the stone
+  function hazardX() { return hazard.side * (hazard.zc - st.x) * hazard.kx; }
+  function hazardY() {
+    const X = hazardX();
+    return hazard.type === 'frog' ? 0.45 * Math.abs(Math.sin(X * Math.PI / 1.6)) : 0.32 + 0.04 * Math.sin(gameTime * 18);
+  }
+  function updateHazard(dt) {
+    if (!hazard) return;
+    if (hazard.knocked) { hazard.knockT += dt; if (hazard.knockT > 1.3) hazard = null; return; }
+    if (!hazard.passed && st.x >= hazard.zc) {
+      hazard.passed = true;
+      if (dopaOn) {
+        hazard.knocked = true;
+        popText(hazard.type === 'frog' ? 'カエルをはね飛ばした！' : '鳥をはね飛ばした！', st.x, 1.7, 'rainbow', 22);
+        noise(0.2, 0.4, 400, 0.8); tone(hazard.type === 'frog' ? 160 : 800, 0.2, 'square', 0.1, hazard.type === 'frog' ? 2 : 0.5);
+        confettiBurst(40); flash(0.25);
+      } else if (hazard.cleared) {
+        popText('とびこえた！', st.x, 1.7, '#1d8a5a', 22);
+        tone(660, 0.1, 'sine', 0.15, 1.5); setTimeout(() => tone(990, 0.14, 'sine', 0.15, 1.3), 90);
+      } else if (mode === 'fly' || mode === 'slide') {
+        hazard.knocked = true;
+        const keep = hitKeep(hazard.offA);
+        st.vx *= keep; if (easeVx !== null) easeVx *= keep;
+        if (mode === 'fly') { st.vy = Math.min(st.vy, 0) * 0.5; hopVy = null; }      // knocked down toward the water
+        combo = 0;
+        popText((hazard.type === 'frog' ? 'ゲコッ！' : 'バサッ！') + ' 減速 −' + Math.round((1 - keep) * 100) + '%', st.x, 1.7, '#e0402f', 20);
+        noise(0.15, 0.4, 300, 0.8); tone(hazard.type === 'frog' ? 140 : 700, 0.25, 'square', 0.1, hazard.type === 'frog' ? 1.8 : 0.5);
+        buzz(40); shake = 0.3;
+        if (mode === 'slide' && st.vx < 0.4) sink();
+      }
+    }
+    if (hazard && hazard.passed && !hazard.knocked && Math.abs(hazardX()) > 9) hazard = null;
+  }
+
+  function reachGoal() {
+    goalDone = true; finishTime = gameTime - throwT;
+    mode = 'goal'; goalT = 0;
+    if (dopaOn) { dopaOn = false; dopaHitsTotal += dopaHits; }
+    awaiting = null; chain = null; pad = null; endingNext = false; easeVx = null;
+    if (st.vy < 1) st.vy = Math.max(st.vy, 3);
+    popText('GOAL!!', st.x, 0.9, 'rainbow', 44);
+    popText(cfg.timeAttack ? finishTime.toFixed(2) + ' 秒' : 'クリア！', st.x, 1.7, '#1d9a4a', 24);
+    [0, 4, 7, 12].forEach((k, i) => setTimeout(() => tone(523 * Math.pow(2, k / 12), 0.22, 'triangle', 0.16, 1.01), i * 110));
+    setTimeout(() => chord(523, [0, 4, 7, 12], 0.32), 480);
+    confettiBurst(90); flash(0.3); buzz(80);
+    updateHud(true);
+  }
+
+  function sink() {
+    mode = 'sink'; sinkT = 0; combo = 0;
+    noise(0.25, 0.2, 700, 1); tone(260, 0.2, 'sine', 0.1, 0.7);
+    addRipple(st.x, 1.6); splash(st.x, 8, 3);
+    popText('ちゃぽん', st.x, 0.9, '#5b6b7a', 20);
+    updateHud();
+  }
+
+  // ---------- fx ----------
+  function addRipple(x, size) { ripples.push({ x, t: 0, size }); }
+  function splash(x, n, up) {
+    for (let i = 0; i < n; i++) parts.push({
+      x, y: 0.02, l: 0, vl: (Math.random() - 0.5) * 3, vx: (Math.random() - 0.3) * 2 + st.vx * 0.3,
+      vy: up * (0.6 + Math.random() * 0.8), t: 0, life: 0.5 + Math.random() * 0.4 });
+  }
+  function popText(text, x, y, color, size) {
+    const slot = y >= 1.5 ? 1 : 0;      // two lines: judgement / notice. a new text replaces the old one on its line
+    for (let i = pops.length - 1; i >= 0; i--) if (pops[i].slot === slot) pops.splice(i, 1);
+    pops.push({ text, color, size, slot, t: 0 });
+  }
+
+  function updateHud(bump) {
+    const el = cfg.timeAttack ? elapsed() : 0;
+    const key = st.x.toFixed(1) + '|' + Math.round(st.vx * 3.6) + '|' + Math.round(peakVx * 3.6) + '|' + bounces + '|' + combo + '|' + gauge.toFixed(3) + '|' + dopaOn + '|' + el.toFixed(1);
+    if (key === hudCache && !bump) return;
+    hudCache = key;
+    elDist.innerHTML = Math.max(0, st.x).toFixed(1) + '<span>m</span>';
+    if (cfg.goal) elBest.textContent = Math.max(0, cfg.goal - st.x).toFixed(0);
+    if (cfg.timeAttack) elTime.textContent = el.toFixed(1);
+    const down = !dopaOn && mode !== 'goal' && peakVx > 0 && st.vx < peakVx * 0.97;
+    elSpeed.textContent = Math.round(Math.max(0, st.vx) * 3.6) + ' km/h' + (down ? '  ▼' + Math.round((1 - st.vx / peakVx) * 100) + '%' : '');
+    elSpeed.classList.toggle('down', down);
+    elSkips.textContent = bounces;
+    if (combo >= 2) {
+      elCombo.textContent = combo + ' コンボ'; elCombo.classList.add('on');
+      if (bump) { elCombo.classList.add('pop'); setTimeout(() => elCombo.classList.remove('pop'), 90); }
+    } else elCombo.classList.remove('on');
+    elGFill.style.width = (gauge * 100).toFixed(1) + '%';
+    elGauge.classList.toggle('on', dopaOn);
+    elGauge.classList.toggle('full', !dopaOn && gauge >= 1);
+  }
+
+  // ---------- result ----------
+  const elapsed = () => mode === 'aim' ? 0 : goalDone ? finishTime : gameTime - throwT;
+  const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function showResult() {
+    mode = 'result';
+    const d = Math.max(0, st.x);
+    const judged = bounces - dopaHitsTotal;
+    const rate = judged > 0 ? Math.round(perfects / judged * 100) : 0;
+    $('rMode').textContent = cfg.no ? 'ステージ ' + cfg.no + '　' + cfg.name : cfg.name;
+    $('rSkips').textContent = bounces; $('rPerfect').textContent = perfects;
+    $('rCombo').textContent = maxCombo; $('rDopa').textContent = dopaCount;
+    $('rDopa').parentElement.hidden = !!cfg.noDopa;
+    let isBest = false, hint = 'PERFECT率 ' + rate + '%。';
+    const next = MODES[MODES.indexOf(cfg) + 1];
+    $('nextBtn').hidden = true;
+    if (!cfg.goal) {
+      isBest = d > best;
+      if (isBest) { best = d; store.set(BEST_KEY, best.toFixed(2)); elBest.textContent = best.toFixed(1); }
+      $('rHead').hidden = true; $('rStars').hidden = true;
+      $('rDist').innerHTML = d.toFixed(1) + '<span>m</span>';
+      hint += dopaCount ? 'ドパガキモード ' + dopaCount + '回！' : 'PERFECT を重ねてドパガキゲージを満タンにしよう';
+    } else {
+      const rec = prog[cfg.id] || { stars: 0 };
+      let stars = 0;
+      if (goalDone) {
+        if (cfg.noMiss) stars = 3;
+        else if (cfg.timeAttack) stars = 1 + (finishTime <= cfg.t2) + (finishTime <= cfg.t3);
+        else stars = 1 + (rate >= 60) + (rate >= 85);
+      }
+      $('rHead').hidden = false; $('rStars').hidden = !goalDone;
+      $('rHead').textContent = goalDone ? 'クリア！' : 'ざんねん…';
+      $('rHead').className = 'rhead ' + (goalDone ? 'ok' : 'ng');
+      $('rStars').textContent = starText(stars);
+      if (cfg.timeAttack && goalDone) {
+        $('rDist').innerHTML = finishTime.toFixed(2) + '<span>秒</span>';
+        isBest = !rec.time || finishTime < rec.time;
+        if (isBest) rec.time = finishTime;
+        hint = (stars < 3 ? '★3は ' + cfg.t3 + '秒以内。' : 'すごい！ ') + hint + (rec.time ? 'ベスト ' + rec.time.toFixed(2) + '秒' : '');
+      } else {
+        $('rDist').innerHTML = (goalDone ? cfg.goal : d).toFixed(goalDone ? 0 : 1) + '<span>m / ' + cfg.goal + 'm</span>';
+        if (!goalDone) hint = (failNoMiss ? 'PERFECT以外が出たので終了。' : '') + 'ゴールまで あと ' + Math.max(0, cfg.goal - d).toFixed(1) + 'm！ ' + hint;
+        else if (!cfg.noMiss && stars < 3) hint += stars < 2 ? '★2は PERFECT率60%以上' : '★3は PERFECT率85%以上';
+        else hint += 'パーフェクトクリア！';
+      }
+      if (stars > rec.stars) { rec.stars = stars; if (!cfg.timeAttack) isBest = true; }
+      prog[cfg.id] = rec; store.set(PROG_KEY, JSON.stringify(prog));
+      if (goalDone && next) $('nextBtn').hidden = false;
+    }
+    $('newBest').hidden = !isBest;
+    $('rHint').textContent = hint;
+    $('result').hidden = false;
+  }
+  let dopaHitsTotal = 0;
+
+  // ---------- input ----------
+  cv.addEventListener('pointerdown', e => {
+    ac();
+    if (mode === 'aim' && !charging) { charging = true; chargeT = 0; cv.setPointerCapture(e.pointerId); }
+    else onTap(e.timeStamp);
+  });
+  const release = () => { if (mode === 'aim' && charging) throwStone(); };
+  cv.addEventListener('pointerup', release);
+  cv.addEventListener('pointercancel', () => { charging = false; });
+  addEventListener('keydown', e => {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat) {
+      if (mode === 'aim' && !charging) { e.preventDefault(); ac(); charging = true; chargeT = 0; }
+      else if (mode === 'fly') { e.preventDefault(); onTap(e.timeStamp); }
+    }
+  });
+  addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'Enter') release(); });
+  function startMode(m) {
+    cfg = m; ac();
+    $('title').hidden = true; $('result').hidden = true;
+    applyPalette();
+    $('bestLbl').textContent = cfg.goal ? 'ゴールまで' : 'ベスト';
+    if (!cfg.goal) elBest.textContent = best.toFixed(1);
+    $('timeRow').hidden = !cfg.timeAttack;
+    elGauge.classList.toggle('nodopa', !!cfg.noDopa);
+    $('mname').textContent = cfg.no ? cfg.no + '. ' + cfg.name : cfg.name;
+    resetRound();
+  }
+  function showMenu() {
+    mode = 'title'; charging = false;
+    $('result').hidden = true; $('title').hidden = false;
+    const btn = (m, cls, inner) => '<button class="mode ' + cls + '" data-id="' + m.id + '">' + inner + '</button>';
+    let h = btn(MODES[0], 'wide', 'エンドレス<small>' + MODES[0].desc + (best > 0 ? '・ベスト ' + best.toFixed(1) + 'm' : '') + '</small>');
+    h += '<div class="sec" style="grid-column:1/-1">ステージ（ゴールまで行けばクリア）</div>';
+    for (const m of MODES) if (m.no) h += btn(m, '', m.no + '. ' + m.name + '<small>' + m.goal + 'm・' + m.desc + '</small><span class="st">' + starText((prog[m.id] || {}).stars || 0) + '</span>');
+    h += '<div class="sec" style="grid-column:1/-1">チャレンジ</div>';
+    for (const m of MODES) if (m.ch) {
+      const r = prog[m.id] || {};
+      h += btn(m, 'ch', m.name + '<small>' + m.desc + (m.timeAttack && r.time ? '・ベスト ' + r.time.toFixed(2) + '秒' : '') + '</small><span class="st">' + starText(r.stars || 0) + '</span>');
+    }
+    $('modes').innerHTML = h;
+  }
+  $('modes').addEventListener('click', e => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    startMode(MODES.find(m => m.id === b.dataset.id));
+  });
+  $('retryBtn').addEventListener('click', () => startMode(cfg));
+  $('nextBtn').addEventListener('click', () => startMode(MODES[MODES.indexOf(cfg) + 1] || cfg));
+  $('menuBtn2').addEventListener('click', showMenu);
+  $('menuBtn').addEventListener('click', e => { e.stopPropagation(); showMenu(); });
+
+  // ---------- update ----------
+  function update(dt) {
+    for (const r of ripples) r.t += dt;
+    while (ripples.length && ripples[0].t > 1.6) ripples.shift();
+    for (const p of parts) { p.t += dt; p.vy -= G * 0.6 * dt; p.x += p.vx * dt; p.l += p.vl * dt; p.y += p.vy * dt; }
+    for (let i = parts.length - 1; i >= 0; i--) if (parts[i].t > parts[i].life || parts[i].y < -0.05) parts.splice(i, 1);
+    for (const p of pops) p.t += dt;
+    while (pops.length && pops[0].t > 0.9) pops.shift();
+    for (const c of confetti) { c.t += dt; c.vy += 900 * dt; c.vx *= 0.98; c.x += c.vx * dt; c.y += c.vy * dt; c.r += c.vr * dt; }
+    for (let i = confetti.length - 1; i >= 0; i--) if (confetti[i].y > H + 20 || confetti[i].t > 3) confetti.splice(i, 1);
+    shake = Math.max(0, shake - dt);
+    flashA = Math.max(0, flashA - dt * 1.6);
+    punch = Math.max(0, punch - dt * 0.6);
+
+    gameTime += dt;
+    if (mode === 'aim' && charging) chargeT += dt;
+
+    if (pad && pad.landed) { pad.t += dt; if (pad.t > 1.4) pad = null; }
+    if (dopaOn) {
+      dopaT -= dt; gauge = Math.max(0, dopaT / DOPA_TIME);       // the mode itself ends at the next landing after this hits 0
+      trail.push({ x: st.x, y: st.y, hue: (gameTime * 600) % 360 });
+      if (trail.length > 26) trail.shift();
+    } else if (trail.length) trail.shift();
+    // effects fade out across the blend-back instead of switching off
+    const fxTarget = dopaOn ? Math.min(1, dopaT / DOPA_RAMP + 0.15) : 0;
+    dopaFx += (fxTarget - dopaFx) * Math.min(1, dt * (dopaOn && dopaFx < fxTarget ? 6 : 2.5));
+
+    if (awaiting && gameTime - awaiting.t0 > FAR * awaiting.sc) finalize(Infinity);   // no tap at all
+    // soft clicks on the beat while a pattern plays, so off-beats can be felt
+    if (chain && chain.t0 !== null && chain.tick && mode === 'fly') {
+      const total = chain.seq.reduce((a, b) => a + b, 0);
+      while (chain.beat <= Math.ceil(total - 1e-6) && gameTime >= chain.t0 + chain.beat * chain.T - 0.01) {
+        tone(1568, 0.035, 'sine', 0.07, 1); chain.beat++;
+      }
+    }
+    if (easeVx !== null && mode === 'fly') {
+      st.vx += (easeVx - st.vx) * Math.min(1, dt * easeRate);
+      if (Math.abs(easeVx - st.vx) < 0.02) { st.vx = easeVx; easeVx = null; easeRate = 6; }
+    }
+    if (mode === 'fly') {
+      const n = Math.ceil(dt / (1 / 240)), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        const py = st.y, px = st.x;
+        st.vy -= G * h; st.x += st.vx * h; st.y += st.vy * h;
+        if (st.y <= 0) {
+          const f = py / (py - st.y);
+          st.x = px + st.vx * h * f; st.y = 0; impactVy = hopVy !== null ? -hopVy : st.vy;
+          touchStart = gameTime - dt + (i + f) * h;
+          onImpact();
+          break;
+        }
+      }
+      st.spin += dt * 30;
+    } else if (mode === 'slide') {
+      st.vx = Math.max(0, st.vx - 9 * dt); st.x += st.vx * dt; st.spin += dt * st.vx * 2;
+      slideRip -= dt;
+      if (slideRip <= 0) { slideRip = 0.07; addRipple(st.x, 0.5); }
+      if (st.vx < 0.4) sink();
+    } else if (mode === 'sink') {
+      sinkT += dt; st.x += st.vx * dt * Math.max(0, 1 - sinkT * 4);
+      if (sinkT > 1.2) showResult();
+    } else if (mode === 'goal') {
+      // coast on with small bounces while the finish is celebrated
+      goalT += dt;
+      st.vx = Math.max(1.5, st.vx - 7 * dt);
+      st.vy -= G * dt; st.x += st.vx * dt; st.y += st.vy * dt; st.spin += dt * 20;
+      if (st.y <= 0) {
+        st.y = 0;
+        if (st.vy < -1.5) { st.vy = -st.vy * 0.55; addRipple(st.x, 0.8); splash(st.x, 5, 2); } else st.vy = 0;
+      }
+      if (goalT > 0.5 && goalT - dt <= 0.5) confettiBurst(50);
+      if (goalT > 2.4) showResult();
+    }
+    if (cfg.goal && !goalDone && st.x >= cfg.goal && (mode === 'fly' || mode === 'slide')) reachGoal();
+    if (mode === 'fly' || mode === 'slide') updateHazard(dt);
+    else if (mode === 'goal' && hazard && !hazard.knocked) hazard = null;
+    else if (hazard && hazard.knocked) updateHazard(dt);
+    if (mode !== 'aim') updateHud();
+
+    const target = mode === 'aim' ? aimCamZ() : st.x - CAM_BACK;
+    camZ += (target - camZ) * Math.min(1, dt * 7);
+  }
+
+  // ---------- draw (front view: chase camera with perspective) ----------
+  // world: X = lateral (m, right +), Y = height (m), Z = forward distance (m) = st.x
+  function P(X, Y, Z) {
+    const dz = Z - camZ;
+    if (dz < 0.25) return null;
+    const k = F / dz;
+    return { x: W / 2 + X * k, y: horY + (CAM_H - Y) * k, k, dz };
+  }
+  const hash = (n, m = 0) => { const v = Math.sin(n * 12.9898 + m * 78.233 + 1.7) * 43758.5453; return v - Math.floor(v); };
+  const FAR_Z = 140;
+  const flatEllipse = (p, radM, fill, stroke, lw) => {
+    const rx = radM * p.k, ry = Math.max(1, rx * CAM_H / p.dz);
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, Math.PI * 2);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 2; ctx.stroke(); }
+  };
+
+  const PALS = {
+    day:     { sky: ['#6cc4f5', '#c4e8ff', '#ffeccf'], sun: 'rgba(255,245,210,.95)', sunY: 0.42, ridge: ['#9cc7dd', '#79b08f'], water: ['#a9dcf5', '#5fb0dc', '#1a5580'], glit: 'rgba(255,250,225,.55)', bg: '#8fd3ff' },
+    morning: { sky: ['#8fd0f0', '#e6f4ff', '#fff0d0'], sun: 'rgba(255,252,230,.95)', sunY: 0.72, ridge: ['#b4d6e3', '#8fc29c'], water: ['#c8edfa', '#7cc6e6', '#2a6b94'], glit: 'rgba(255,255,240,.6)', bg: '#bfe6fb' },
+    sunset:  { sky: ['#4a5aa8', '#f2906a', '#ffd07a'], sun: 'rgba(255,196,120,.95)', sunY: 0.82, ridge: ['#8a6f9c', '#56566e'], water: ['#f4b88e', '#b4708a', '#2a2f5a'], glit: 'rgba(255,214,150,.7)', bg: '#f2906a' },
+    night:   { sky: ['#0b1430', '#1d2d58', '#3a4d7a'], sun: 'rgba(245,245,255,.95)', sunY: 0.4, moon: true, stars: true, ridge: ['#283a62', '#1b2a44'], water: ['#36537f', '#1d3358', '#081428'], glit: 'rgba(220,230,255,.45)', dark: true, bg: '#1d2d58' },
+    storm:   { sky: ['#56636f', '#86939d', '#a9b2b9'], sun: null, ridge: ['#66747d', '#4d5c58'], water: ['#93a6b2', '#53697a', '#1c2e3c'], glit: null, rain: true, bg: '#86939d' },
+  };
+  let PAL = PALS.day;
+  function applyPalette() {
+    PAL = PALS[cfg.pal] || PALS.day;
+    document.body.classList.toggle('dark', !!PAL.dark);
+    document.body.style.background = PAL.bg;
+  }
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, horY);
+    sky.addColorStop(0, PAL.sky[0]); sky.addColorStop(0.75, PAL.sky[1]); sky.addColorStop(1, PAL.sky[2]);
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, horY + 1);
+
+    if (PAL.stars) {
+      for (let i = 0; i < 60; i++) {
+        const tw = reduceMotion ? 0.8 : 0.55 + 0.45 * Math.sin(gameTime * (1 + hash(i, 5) * 2) + i);
+        ctx.fillStyle = `rgba(255,255,255,${0.7 * tw})`;
+        ctx.fillRect(hash(i, 1) * W, hash(i, 2) * horY * 0.85, 1.5 + hash(i, 3) * 1.5, 1.5 + hash(i, 3) * 1.5);
+      }
+    }
+    const sunX = W * 0.72, sunR = Math.min(W, H) * 0.055, sunYY = horY * (PAL.sunY || 0.42);
+    if (PAL.sun) {
+      ctx.fillStyle = PAL.sun;
+      ctx.beginPath(); ctx.arc(sunX, sunYY, sunR, 0, Math.PI * 2); ctx.fill();
+      if (PAL.moon) { ctx.fillStyle = PAL.sky[1]; ctx.beginPath(); ctx.arc(sunX + sunR * 0.45, sunYY - sunR * 0.25, sunR * 0.85, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    const ridge = (base, amp, color, seed) => {
+      ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, horY);
+      for (let x = 0; x <= W + 8; x += 8) {
+        const u = x / Math.max(W, 600) * 10;
+        const h = base + amp * (Math.sin(u * 0.9 + seed) * 0.5 + Math.sin(u * 2.3 + seed * 2) * 0.3 + Math.sin(u * 5.1 + seed) * 0.12);
+        ctx.lineTo(x, horY - h);
+      }
+      ctx.lineTo(W, horY); ctx.closePath(); ctx.fill();
+    };
+    ridge(H * 0.07, H * 0.05, PAL.ridge[0], 1);
+    ridge(H * 0.025, H * 0.02, PAL.ridge[1], 4);
+
+    const wg = ctx.createLinearGradient(0, horY, 0, H);
+    wg.addColorStop(0, PAL.water[0]); wg.addColorStop(0.25, PAL.water[1]); wg.addColorStop(1, PAL.water[2]);
+    ctx.fillStyle = wg; ctx.fillRect(0, horY, W, H - horY);
+
+    if (PAL.glit) ctx.fillStyle = PAL.glit;
+    for (let i = 0; i < 14 && PAL.glit; i++) {
+      const y = horY + 3 + Math.pow(i / 14, 1.8) * (H - horY) * 0.6;
+      const w = (6 + i * 3) * (0.6 + 0.4 * Math.sin(gameTime * 3 + i * 1.7));
+      ctx.fillRect(sunX - w / 2 + Math.sin(gameTime * 2 + i) * 4, y, w, 1.5 + i * 0.15);
+    }
+
+    const gap = 1.3, n0 = Math.floor((camZ + 0.3) / gap) + 1, n1 = Math.floor((camZ + FAR_Z) / gap);
+    ctx.lineCap = 'round';
+    for (let n = n0; n <= n1; n++) {
+      const z = n * gap;
+      for (let j = 0; j < 3; j++) {
+        const X = (hash(n, j + 1) - 0.5) * 36, p = P(X, 0, z);
+        if (!p || p.k < 1.2) continue;
+        const half = 0.45 * p.k;
+        if (p.x + half < 0 || p.x - half > W) continue;
+        ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.35, p.k / 120)})`;
+        ctx.lineWidth = Math.max(1, p.k * 0.03);
+        ctx.beginPath(); ctx.moveTo(p.x - half, p.y); ctx.lineTo(p.x + half, p.y); ctx.stroke();
+      }
+    }
+
+    const edge = P(0, 0.25, 0.2);
+    if (edge && edge.y < H) {
+      const sg = ctx.createLinearGradient(0, edge.y, 0, H);
+      sg.addColorStop(0, '#d8b887'); sg.addColorStop(1, '#a98454');
+      ctx.fillStyle = sg; ctx.fillRect(0, edge.y, W, H - edge.y);
+      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(0, edge.y - 1, W, 2);
+    }
+  }
+
+  function drawDopaSky() {
+    const h = (gameTime * 140) % 360, A = dopaFx;
+    ctx.save(); ctx.globalAlpha = A;
+    const g = ctx.createLinearGradient(0, 0, W, horY);
+    g.addColorStop(0, `hsla(${h},95%,62%,.4)`); g.addColorStop(0.5, `hsla(${(h + 120) % 360},95%,62%,.34)`); g.addColorStop(1, `hsla(${(h + 240) % 360},95%,62%,.4)`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, horY);
+    if (reduceMotion) { ctx.restore(); return; }
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineCap = 'round';
+    for (let i = 0; i < 26; i++) {
+      const a = hash(i, Math.floor(gameTime * 12)) * Math.PI * 2, r0 = Math.max(W, H) * (0.3 + hash(i, 9) * 0.25);
+      ctx.lineWidth = 1.5 + hash(i, 3) * 3;
+      ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, horY + Math.sin(a) * r0);
+      ctx.lineTo(W / 2 + Math.cos(a) * r0 * 1.6, horY + Math.sin(a) * r0 * 1.6); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawWorld() {
+    for (const r of ripples) {
+      const p = P(0, 0, r.x); if (!p) continue;
+      const k = r.t / 1.6;
+      flatEllipse(p, (0.15 + k * 1.1) * r.size, null, `rgba(255,255,255,${0.8 * (1 - k)})`, Math.max(1.5, p.k * 0.025));
+    }
+    if (pad) {
+      const z = pad.landed ? pad.z : st.x + st.vx * tti();
+      const q = P(0, 0, z);
+      if (q && q.k > 1.2) drawLeaf(q, pad.landed ? Math.max(0, 1 - pad.t / 1.4) : 1, pad.landed && pad.used ? pad.t : 0);
+    }
+    if (mode === 'fly' && !dopaOn) {
+      const t = tti(), p = P(0, 0, st.x + st.vx * t);
+      const must = hazard && !hazard.checked && hazard.check === bounces + 1 && !awaiting;
+      const inChain = !must && chain && bounces + 1 >= chain.start;
+      const leaf = !must && !inChain && pad && !pad.landed && pad.check === bounces + 1;
+      if (p && (t < 0.7 || inChain)) {
+        const ringFill = must ? 'rgba(255,60,40,.25)' : inChain ? 'rgba(138,63,252,.2)' : leaf ? 'rgba(40,200,90,.2)' : 'rgba(255,184,0,.18)';
+        const ringLine = must ? 'rgba(255,60,40,.95)' : inChain ? 'rgba(138,63,252,.95)' : leaf ? 'rgba(30,170,70,.95)' : 'rgba(255,184,0,.95)';
+        flatEllipse(p, 0.45, ringFill, ringLine, must || inChain || leaf ? 4 : 3);
+        if (t < 0.7) flatEllipse(p, 0.45 * (1 + t * 3.2), null, `rgba(255,255,255,${Math.min(1, 1.4 - t * 1.5)})`, 2.5);
+      }
+      // the rest of the pattern, shown ahead so the rhythm can be read
+      if (chain && p) {
+        const vx = easeVx ?? st.vx, b = chain.t0 !== null ? chain.base : (hopVy ?? st.vy);
+        let tt = t, z = st.x + st.vx * t;
+        for (let j = Math.max(bounces + 1, chain.start); j < chainLast(); j++) {
+          const hopT = 2 * patVy(j, b) / G;
+          tt += hopT; z += vx * hopT;
+          const q = P(0, 0, z); if (!q) continue;
+          flatEllipse(q, 0.45, 'rgba(138,63,252,.14)', 'rgba(138,63,252,.8)', 3);
+          if (tt < 0.7) flatEllipse(q, 0.45 * (1 + tt * 3.2), null, `rgba(255,255,255,${Math.min(1, 1.4 - tt * 1.5)})`, 2.5);
+        }
+      }
+    }
+    if (mode !== 'sink' && st.y > 0.01 && st.x > 1) {
+      const p = P(0, 0, st.x);
+      if (p) flatEllipse(p, 0.12, `rgba(0,30,60,${Math.max(0.06, 0.3 - st.y * 0.08)})`);
+    }
+
+    const sprites = [];
+    for (let m = Math.max(10, Math.ceil((camZ + 1) / 10) * 10); m < camZ + 60; m += 10) sprites.push({ z: m, draw: () => buoy(m) });
+    for (let n = Math.floor(camZ / 4); n * 4 < camZ + 70; n++) {
+      const z = n * 4 + hash(n) * 3;
+      if (z < 1) continue;
+      for (const side of [-1, 1]) sprites.push({ z, draw: () => reeds(side * (4.5 + hash(n * 2 + side) * 5), z, n * 2 + side) });
+    }
+    if (!cfg.goal && best > 0) sprites.push({ z: best, draw: flag });
+    if (cfg.goal) sprites.push({ z: cfg.goal, draw: goalGate });
+    trail.forEach((tp, i) => sprites.push({ z: tp.x - 0.001, draw: () => {
+      const p = P(0, tp.y + 0.05, tp.x); if (!p) return;
+      ctx.fillStyle = `hsla(${tp.hue},95%,60%,${(i / trail.length) * 0.8})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.min(12, Math.max(2, 0.09 * p.k * (0.4 + 0.6 * i / trail.length))), 0, Math.PI * 2); ctx.fill();
+    } }));
+    sprites.push({ z: st.x, draw: stone });
+    if (hazard) sprites.push({ z: hazard.knocked ? hazard.zc + hazard.knockT * 4 : hazard.zc, draw: critter });
+    for (const pt of parts) sprites.push({ z: pt.x, draw: () => drop(pt) });
+    sprites.sort((a, b) => b.z - a.z);
+    for (const sp of sprites) sp.draw();
+
+    ctx.textAlign = 'center';
+    for (const pp of pops) {
+      const k = pp.t / 0.9, size = pp.size * (k < 0.15 ? 0.7 + k * 2 : 1);
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - 0.5) * 2);
+      ctx.font = `900 ${size}px system-ui, sans-serif`;
+      const x = W / 2, y = horY - 30 - (pp.slot ? 36 : 0) - k * 24;
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(pp.text, x, y);
+      if (pp.color === 'rainbow') {
+        const wdt = ctx.measureText(pp.text).width, g = ctx.createLinearGradient(x - wdt / 2, 0, x + wdt / 2, 0), h0 = gameTime * 400;
+        for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, `hsl(${(h0 + i * 70) % 360},95%,52%)`);
+        ctx.fillStyle = g;
+      } else ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, x, y);
+    }
+    ctx.globalAlpha = 1;
+
+    if (mode === 'aim') drawAim();
+  }
+
+  function drawLeaf(p, alpha, glowT) {
+    const rx = 0.85 * p.k, ry = Math.max(2, rx * CAM_H / p.dz);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
+    if (glowT > 0) {
+      ctx.strokeStyle = `rgba(120,255,150,${Math.max(0, 0.9 - glowT)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * (1 + glowT * 1.5), ry * (1 + glowT * 1.5), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // lily pad with a notch, a lighter rim and a few veins
+    ctx.fillStyle = '#3f9e4b';
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7fd47a'; ctx.lineWidth = Math.max(1, rx * 0.04);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.97, ry * 0.97, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,255,190,.45)';
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * 0.3 + i * Math.PI * 0.32;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * rx * 0.85, Math.sin(a) * ry * 0.85); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff9ccf';
+    ctx.beginPath(); ctx.ellipse(rx * 0.45, -ry * 0.2 - rx * 0.08, rx * 0.12, rx * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function buoy(m) {
+    const p = P(-2.2, 0, m); if (!p || p.k < 1.5) return;
+    const r = Math.max(2, 0.28 * p.k), bob = Math.sin(gameTime * 2 + m) * 0.04 * p.k;
+    ctx.fillStyle = m % 50 === 0 ? '#ff7a3d' : '#ffffff';
+    ctx.beginPath(); ctx.arc(p.x, p.y + bob, r, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(p.x - r, p.y + bob, r * 2, Math.max(1, r * 0.15));
+    if (p.k > 20) {
+      ctx.font = `800 ${Math.min(18, Math.max(11, p.k * 0.12))}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.strokeText(m + 'm', p.x, p.y + bob - r - 4); ctx.fillStyle = '#16324a'; ctx.fillText(m + 'm', p.x, p.y + bob - r - 4);
+    }
+  }
+  function reeds(X, z, seed) {
+    const p = P(X, 0, z); if (!p || p.k < 1.2 || p.x < -60 || p.x > W + 60) return;
+    ctx.strokeStyle = '#4f8f4a'; ctx.lineCap = 'round'; ctx.lineWidth = Math.max(1, p.k * 0.035);
+    for (let i = 0; i < 4; i++) {
+      const dx = (i - 1.5) * 0.12 * p.k, h = (0.6 + hash(seed * 4 + i) * 0.6) * p.k;
+      const sway = Math.sin(gameTime * 1.5 + seed + i) * 0.06 * p.k;
+      ctx.beginPath(); ctx.moveTo(p.x + dx, p.y); ctx.quadraticCurveTo(p.x + dx, p.y - h * 0.6, p.x + dx + sway, p.y - h); ctx.stroke();
+    }
+  }
+  function flag() {
+    const p = P(2.2, 0, best); if (!p || p.k < 1.5) return;
+    const h = 1.6 * p.k;
+    ctx.strokeStyle = '#16324a'; ctx.lineWidth = Math.max(1, p.k * 0.04);
+    ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - h); ctx.stroke();
+    ctx.fillStyle = '#ffb800';
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - h); ctx.lineTo(p.x + h * 0.4, p.y - h * 0.88); ctx.lineTo(p.x, p.y - h * 0.76); ctx.fill();
+    if (p.k > 5) {
+      ctx.font = `800 ${Math.min(16, Math.max(10, p.k * 0.1))}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillStyle = '#16324a'; ctx.fillText('BEST', p.x, p.y - h - 6);
+    }
+  }
+  function goalGate() {
+    const z = cfg.goal, L = P(-2.6, 0, z), R = P(2.6, 0, z);
+    if (!L || !R || L.k < 1.2) return;
+    const h = 2.6 * L.k, bh = 0.5 * L.k, top = L.y - h;
+    // finish line on the water
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = Math.max(1.5, L.k * 0.05);
+    ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(R.x, R.y); ctx.stroke();
+    // poles
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, L.k * 0.09); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(L.x, L.y); ctx.lineTo(L.x, top); ctx.moveTo(R.x, R.y); ctx.lineTo(R.x, top); ctx.stroke();
+    // checkered banner
+    const cells = 12, cw = (R.x - L.x) / cells, rows = 2, ch = bh / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cells; c++) {
+      ctx.fillStyle = (r + c) % 2 ? '#16324a' : '#ffffff';
+      ctx.fillRect(L.x + c * cw, top + r * ch, cw + 0.5, ch + 0.5);
+    }
+    if (L.k > 4) {
+      const fs = Math.min(40, Math.max(10, bh * 0.9));
+      ctx.font = `900 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.lineWidth = Math.max(2, fs * 0.18); ctx.strokeStyle = '#ffffff'; ctx.strokeText('GOAL', (L.x + R.x) / 2, top - fs * 0.35);
+      ctx.fillStyle = '#e0402f'; ctx.fillText('GOAL', (L.x + R.x) / 2, top - fs * 0.35);
+    }
+  }
+  function stone() {
+    let Y = st.y + 0.05, alpha = 1;
+    if (mode === 'sink') { Y = -sinkT * 0.4; alpha = Math.max(0, 1 - sinkT * 1.6); }
+    const p = P(0, Y, st.x); if (!p || alpha <= 0) return;
+    const rad = Math.max(5, 0.11 * p.k), squash = 0.38 + 0.14 * Math.abs(Math.cos(st.spin));
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
+    ctx.rotate(Math.sin(st.spin * 0.5) * 0.25);
+    if (dopaFx > 0.05) { ctx.shadowColor = `hsl(${(gameTime * 600) % 360},95%,60%)`; ctx.shadowBlur = 16 * dopaFx; }
+    ctx.fillStyle = '#5f6c78'; ctx.beginPath(); ctx.ellipse(0, 0, rad, rad * squash, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#b3c0ca'; ctx.beginPath(); ctx.ellipse(-rad * 0.2, -rad * squash * 0.3, rad * 0.55, rad * squash * 0.4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function critter() {
+    let X, Y, Z = hazard.zc, rot = 0, alpha = 1;
+    if (hazard.knocked) {
+      const t = hazard.knockT, away = hazard.side;      // flies off to the side it came from
+      X = away * (0.3 + t * 5); Y = 0.3 + t * 5 - 9 * t * t; Z = hazard.zc + t * 4; rot = away * t * 12; alpha = Math.max(0, 1 - t / 1.3);
+    } else { X = hazardX(); Y = hazardY(); }
+    const p = P(X, Y, Z);
+    if (!p || p.k < 1.5) return;
+    const u = Math.max(6, 0.42 * p.k), dir = -hazard.side;
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
+    if (!hazard.knocked) {
+      const w = P(X, 0, Z);
+      if (w) { ctx.fillStyle = 'rgba(0,30,60,.2)'; ctx.beginPath(); ctx.ellipse(0, w.y - p.y, u * 0.8, u * 0.18, 0, 0, Math.PI * 2); ctx.fill(); }
+    }
+    ctx.rotate(rot);
+    if (hazard.type === 'frog') {
+      const air = Y > 0.08 || hazard.knocked;
+      ctx.fillStyle = '#3f9b3a';
+      ctx.beginPath(); ctx.ellipse(-dir * u * (air ? 0.95 : 0.6), u * (air ? 0.15 : 0.25), u * (air ? 0.55 : 0.35), u * 0.16, -dir * (air ? 0.3 : 0), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#58c04e';
+      ctx.beginPath(); ctx.ellipse(0, 0, u * 0.7, u * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9f0b0';
+      ctx.beginPath(); ctx.ellipse(dir * u * 0.1, u * 0.18, u * 0.45, u * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+      for (const ex of [0.15, 0.5]) {
+        ctx.fillStyle = '#58c04e'; ctx.beginPath(); ctx.arc(dir * u * ex, -u * 0.42, u * 0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(dir * u * ex, -u * 0.44, u * 0.13, 0, Math.PI * 2); ctx.fill();
+        if (hazard.knocked) {
+          ctx.strokeStyle = '#16324a'; ctx.lineWidth = Math.max(1, u * 0.05);
+          const cx = dir * u * ex, cy = -u * 0.44, s = u * 0.07;
+          ctx.beginPath(); ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s); ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s); ctx.stroke();
+        } else {
+          ctx.fillStyle = '#16324a'; ctx.beginPath(); ctx.arc(dir * u * (ex + 0.04), -u * 0.44, u * 0.07, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else {
+      const flap = Math.sin(gameTime * (hazard.knocked ? 30 : 18));
+      ctx.strokeStyle = '#6d7a86'; ctx.lineWidth = Math.max(2, u * 0.16); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-u * 1.3, -u * 0.5 * flap); ctx.quadraticCurveTo(-u * 0.6, -u * (0.2 + 0.6 * flap), 0, 0);
+      ctx.quadraticCurveTo(u * 0.6, -u * (0.2 + 0.6 * flap), u * 1.3, -u * 0.5 * flap); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.ellipse(0, u * 0.05, u * 0.55, u * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffb800'; ctx.beginPath(); ctx.moveTo(dir * u * 0.55, 0); ctx.lineTo(dir * u * 0.8, u * 0.06); ctx.lineTo(dir * u * 0.55, u * 0.12); ctx.fill();
+      ctx.fillStyle = '#16324a'; ctx.beginPath(); ctx.arc(dir * u * 0.38, -u * 0.02, Math.max(1, u * 0.06), 0, Math.PI * 2); ctx.fill();
+    }
+    if (!hazard.checked && !hazard.knocked) {
+      const r = Math.max(9, u * 0.45), y = -u * 1.1 - r;
+      ctx.fillStyle = '#e0402f'; ctx.beginPath(); ctx.arc(0, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `900 ${r * 1.4}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('!', 0, y + 1); ctx.textBaseline = 'alphabetic';
+    }
+    ctx.restore();
+  }
+  function drop(pt) {
+    const p = P(pt.l, pt.y, pt.x); if (!p) return;
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1.5, 0.035 * p.k), 0, Math.PI * 2); ctx.fill();
+  }
+
+  // power gauge beside the stone while aiming
+  function drawAim() {
+    const p0 = P(0, st.y, st.x); if (!p0) return;
+    const power = charging ? chargePower() : 0;
+    const bh = Math.min(240, H * 0.34), bw = 26;
+    const bx = Math.min(W - bw - 20, p0.x + 70), by = Math.min(H - 30, p0.y + 40) - bh;
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx - 4, by - 4, bw + 8, bh + 8, 10) : ctx.rect(bx - 4, by - 4, bw + 8, bh + 8); ctx.fill();
+    // MAX zone
+    ctx.fillStyle = 'rgba(255,122,61,.25)'; ctx.fillRect(bx, by, bw, bh * (1 - MAX_ZONE));
+    const g = ctx.createLinearGradient(0, by + bh, 0, by);
+    g.addColorStop(0, '#2f9be0'); g.addColorStop(0.6, '#ffb800'); g.addColorStop(1, '#ff3d3d');
+    ctx.fillStyle = g; ctx.fillRect(bx, by + bh * (1 - power), bw, bh * power);
+    ctx.strokeStyle = '#ff7a3d'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(bx - 4, by + bh * (1 - MAX_ZONE)); ctx.lineTo(bx + bw + 4, by + bh * (1 - MAX_ZONE)); ctx.stroke();
+    ctx.font = '900 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillStyle = power >= MAX_ZONE ? '#ff3d3d' : '#16324a';
+    ctx.fillText('MAX', bx + bw / 2, by - 10);
+    ctx.fillStyle = '#16324a'; ctx.fillText('パワー', bx + bw / 2, by + bh + 22);
+
+    if (!charging) {
+      const t = '長押しでパワーをためて、MAXで離す';
+      ctx.font = '900 16px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.85)';
+      ctx.globalAlpha = 0.7 + 0.3 * Math.sin(gameTime * 4);
+      ctx.strokeText(t, W / 2, H * 0.9); ctx.fillStyle = '#16324a'; ctx.fillText(t, W / 2, H * 0.9);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawRain() {
+    ctx.strokeStyle = 'rgba(220,235,245,.45)'; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+    const n = reduceMotion ? 40 : 90, f = reduceMotion ? 0 : Math.floor(gameTime * 24);
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const x = hash(i, f) * (W + 80) - 40, y = hash(i + 300, f) * H, l = 14 + hash(i, 7) * 18;
+      ctx.moveTo(x, y); ctx.lineTo(x - l * 0.25, y + l);
+    }
+    ctx.stroke();
+  }
+  function drawOverlayFx() {
+    if (PAL.rain) drawRain();
+    for (const c of confetti) {
+      ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.r);
+      ctx.fillStyle = `hsl(${c.hue},90%,58%)`; ctx.fillRect(-c.w / 2, -c.w / 4, c.w, c.w / 2);
+      ctx.restore();
+    }
+    if (flashA > 0) { ctx.fillStyle = `rgba(255,255,255,${flashA})`; ctx.fillRect(0, 0, W, H); }
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastWall) / 1000);
+    lastWall = now;
+    if (mode !== 'title' && mode !== 'result') update(dt);
+    else { gameTime += dt; if (mode === 'title') camZ = aimCamZ(); }
+    ctx.save();
+    if (shake > 0) ctx.translate((Math.random() - 0.5) * shake * 30, (Math.random() - 0.5) * shake * 30);
+    if (punch > 0) { ctx.translate(W / 2, H * 0.55); ctx.scale(1 + punch, 1 + punch); ctx.translate(-W / 2, -H * 0.55); }
+    drawBackground();
+    if (dopaFx > 0.01) drawDopaSky();
+    drawWorld();
+    ctx.restore();
+    drawOverlayFx();
+    requestAnimationFrame(frame);
+  }
+  camZ = aimCamZ();
+  showMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
