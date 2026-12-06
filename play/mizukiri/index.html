@@ -160,16 +160,16 @@
     if (a <= PERFECT) return { kind: 'perfect', label: 'PERFECT!', color: '#ff7a3d', e: 1, vxMul: 1 };
     if (a <= NEAR) {
       const t = (a - PERFECT) / (NEAR - PERFECT);
-      return { kind: 'near', label: early ? 'ちょいはや' : 'ちょいおそ', color: '#2f9be0', e: 0.9 - 0.06 * t, vxMul: 0.94 - 0.05 * t };
+      return { kind: 'near', label: early ? 'ちょいはや' : 'ちょいおそ', color: '#2f9be0', e: 0.92 - 0.06 * t, vxMul: 0.95 - 0.045 * t };
     }
     if (a <= FAR) {
       const t = (a - NEAR) / (FAR - NEAR);
-      return { kind: 'far', label: early ? 'はやい' : 'おそい', color: '#5b7f99', e: 0.78 - 0.1 * t, vxMul: 0.86 - 0.08 * t };
+      return { kind: 'far', label: early ? 'はやい' : 'おそい', color: '#5b7f99', e: 0.81 - 0.1 * t, vxMul: 0.875 - 0.075 * t };
     }
-    return { kind: 'miss', label: !isFinite(off) ? 'ミス' : (early ? 'はやすぎ' : 'おそすぎ'), color: '#7a8a99', e: 0.5, vxMul: 0.65 };
+    return { kind: 'miss', label: !isFinite(off) ? 'ミス' : (early ? 'はやすぎ' : 'おそすぎ'), color: '#7a8a99', e: 0.55, vxMul: 0.68 };
   }
   // how much speed survives hitting a frog / bird, by how far the red-ring landing was off
-  function hitKeep(a) { return a <= NEAR ? 0.75 : a <= FAR ? 0.6 : 0.45; }
+  function hitKeep(a) { return a <= NEAR ? 0.78 : a <= FAR ? 0.63 : 0.5; }
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
