@@ -58,7 +58,7 @@
   .big span { font-size:22px; }
   .newbest { color:var(--perfect); font-weight:900; animation:pulse .7s ease-in-out infinite; }
   @keyframes pulse { 50% { transform:scale(1.12); } }
-  .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin:16px 0; }
+  .stats { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px; margin:16px 0; }
   .stats div { background:#f1f7fc; border-radius:14px; padding:8px 2px; font-size:11px; }
   .stats b { display:block; font-size:22px; }
   .hint { font-size:13px; opacity:.8; margin:0 0 16px; min-height:1.2em; }
@@ -215,16 +215,16 @@
   // modes: goal = meters to the finish (null = endless)
   const MODES = [
     { id: 'endless', name: 'エンドレス', desc: 'どこまでも。全部入り', goal: null, pats: ALL_PATS, patChance: 0.4, hazard: 0.35, critters: BOTH, pad: true, pal: 'day' },
-    { id: 's1',  no: 1,  name: 'はじめの一投',   desc: 'まずはタイミングだけ',   goal: 120, pats: [], patChance: 0, hazard: 0, critters: BOTH, pad: false, pal: 'morning' },
-    { id: 's2',  no: 2,  name: '2連デビュー',    desc: '2連',                 goal: 180, pats: ['ni'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'morning' },
-    { id: 's3',  no: 3,  name: '3連の小川',      desc: '2連・3連',             goal: 220, pats: ['ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'day' },
-    { id: 's4',  no: 4,  name: 'カエルの池',     desc: 'カエル・2連',          goal: 250, pats: ['ni'], patChance: 0.3, hazard: 0.5, critters: ['frog'], pad: true, pal: 'day' },
-    { id: 's5',  no: 5,  name: 'タタンの浅瀬',   desc: 'タタン・2連・3連',      goal: 280, pats: ['tatan', 'ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'sunset' },
-    { id: 's6',  no: 6,  name: '鳥の通り道',     desc: '鳥・タタン',            goal: 300, pats: ['tatan'], patChance: 0.3, hazard: 0.5, critters: ['bird'], pad: true, pal: 'sunset' },
-    { id: 's7',  no: 7,  name: '裏拍の沼',       desc: '裏拍・タタン',          goal: 350, pats: ['ura', 'ura', 'tatan'], patChance: 0.6, hazard: 0.2, critters: ['frog'], pad: true, pal: 'night' },
-    { id: 's8',  no: 8,  name: 'たたんたんの入江', desc: 'たたんたん・タメ・3・3・2', goal: 350, pats: ['tatantan', 'tame', 's332'], patChance: 0.6, hazard: 0.2, critters: ['bird'], pad: true, pal: 'night' },
-    { id: 's9',  no: 9,  name: '4連の急流',      desc: '4連・タッタ・だんだん速く', goal: 400, pats: ['yon', 'tatta', 'accel', 'san'], patChance: 0.6, hazard: 0.25, critters: BOTH, pad: true, pal: 'day' },
-    { id: 's10', no: 10, name: '嵐の湖',         desc: '全部入り・長距離',       goal: 600, pats: ALL_PATS, patChance: 0.45, hazard: 0.4, critters: BOTH, pad: true, pal: 'storm' },
+    { id: 's1',  no: 1,  name: 'はじめの一投',   desc: 'まずはタイミングだけ',   goal: 120, pats: [], patChance: 0, hazard: 0, critters: BOTH, pad: false, pal: 'morning', noDopa: true },
+    { id: 's2',  no: 2,  name: '2連デビュー',    desc: '2連',                 goal: 180, pats: ['ni'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'morning', noDopa: true },
+    { id: 's3',  no: 3,  name: '3連の小川',      desc: '2連・3連',             goal: 220, pats: ['ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'day', noDopa: true },
+    { id: 's4',  no: 4,  name: 'カエルの池',     desc: 'カエル・2連',          goal: 250, pats: ['ni'], patChance: 0.3, hazard: 0.5, critters: ['frog'], pad: true, pal: 'day', noDopa: true },
+    { id: 's5',  no: 5,  name: 'タタンの浅瀬',   desc: 'タタン・2連・3連',      goal: 280, pats: ['tatan', 'ni', 'san'], patChance: 0.6, hazard: 0, critters: BOTH, pad: false, pal: 'sunset', noDopa: true },
+    { id: 's6',  no: 6,  name: '鳥の通り道',     desc: '鳥・タタン',            goal: 300, pats: ['tatan'], patChance: 0.3, hazard: 0.5, critters: ['bird'], pad: true, pal: 'sunset', noDopa: true },
+    { id: 's7',  no: 7,  name: '裏拍の沼',       desc: '裏拍・タタン',          goal: 350, pats: ['ura', 'ura', 'tatan'], patChance: 0.6, hazard: 0.2, critters: ['frog'], pad: true, pal: 'night', noDopa: true },
+    { id: 's8',  no: 8,  name: 'たたんたんの入江', desc: 'たたんたん・タメ・3・3・2', goal: 350, pats: ['tatantan', 'tame', 's332'], patChance: 0.6, hazard: 0.2, critters: ['bird'], pad: true, pal: 'night', noDopa: true },
+    { id: 's9',  no: 9,  name: '4連の急流',      desc: '4連・タッタ・だんだん速く', goal: 400, pats: ['yon', 'tatta', 'accel', 'san'], patChance: 0.6, hazard: 0.25, critters: BOTH, pad: true, pal: 'day', noDopa: true },
+    { id: 's10', no: 10, name: '嵐の湖',         desc: '全部入り・長距離',       goal: 600, pats: ALL_PATS, patChance: 0.45, hazard: 0.4, critters: BOTH, pad: true, pal: 'storm', noDopa: true },
     { id: 'ta',  ch: true, name: 'タイムアタック', desc: '300mを最速で',        goal: 300, pats: ALL_PATS, patChance: 0.35, hazard: 0.3, critters: BOTH, pad: true, pal: 'sunset', timeAttack: true, t2: 17, t3: 14 },
     { id: 'nm',  ch: true, name: 'ノーミス',       desc: 'PERFECT以外で即終了・200m', goal: 200, pats: ['ni', 'tatan', 'ura'], patChance: 0.4, hazard: 0.3, critters: BOTH, pad: false, pal: 'night', noMiss: true },
     { id: 'rh',  ch: true, name: 'リズム地獄',     desc: '休みなくリズムが変わる・ドパガキなし・400m', goal: 400, pats: ALL_PATS, patChance: 0.85, gap: 1, hazard: 0, critters: BOTH, pad: true, pal: 'morning', noDopa: true },
@@ -666,6 +666,7 @@
     $('rMode').textContent = cfg.no ? 'ステージ ' + cfg.no + '　' + cfg.name : cfg.name;
     $('rSkips').textContent = bounces; $('rPerfect').textContent = perfects;
     $('rCombo').textContent = maxCombo; $('rDopa').textContent = dopaCount;
+    $('rDopa').parentElement.hidden = !!cfg.noDopa;
     let isBest = false, hint = 'PERFECT率 ' + rate + '%。';
     const next = MODES[MODES.indexOf(cfg) + 1];
     $('nextBtn').hidden = true;
