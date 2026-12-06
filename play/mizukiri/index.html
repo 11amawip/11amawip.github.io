@@ -24,6 +24,7 @@
   .dist { font-size:34px; font-variant-numeric:tabular-nums; text-shadow:0 2px 0 rgba(255,255,255,.7); white-space:nowrap; }
   .dist span { font-size:18px; margin-left:2px; }
   .speed { font-size:13px; opacity:.75; font-variant-numeric:tabular-nums; }
+  .speed.down { color:#e0602f; opacity:1; }
   .right { text-align:right; font-size:15px; font-variant-numeric:tabular-nums; white-space:nowrap; }
   .combo { margin-top:2px; font-size:20px; color:var(--perfect); opacity:0; transition:opacity .15s, transform .08s; transform-origin:left center; }
   .combo.on { opacity:1; }
@@ -96,6 +97,7 @@
       <li>画面を<b>長押し</b>するとパワーゲージが動きます。<b>MAX</b>で離して投げよう</li>
       <li>石が<b>水面にふれる瞬間</b>にタップ！ <b>PERFECT</b>なら減速しません</li>
       <li>ちょっとずれると少し減速、大きくずれるともっと減速。遅くなりすぎると沈みます</li>
+      <li>減速しても <b>PERFECT</b> で少しずつ回復！ 水面の<b>葉っぱ</b>の上に PERFECT で着水すると<b>全回復</b></li>
       <li><b>カエルや鳥</b>が来たら、<b>赤い輪</b>の着水を PERFECT でとびこえよう。失敗するとぶつかって減速</li>
       <li>PERFECT で<b>ドパガキゲージ</b>がたまる。満タンで<b>ドパガキモード</b>！ タップなしで高速に跳ねて、おじゃまもはね飛ばします</li>
     </ol>
@@ -140,6 +142,8 @@
   const HOP_OVER_VY = 4.8;      // a PERFECT on the red ring launches at least this high
   const HAZARD_CHANCE = 0.35, HAZARD_GAP = 3;
 
+  const RECOVER = 0.3;          // after slowing down, each PERFECT wins back this share of the lost speed / height
+  const PAD_CHANCE = 0.45;      // when slowed by 10%+, chance that a recovery leaf floats on the next landing
   const GAUGE_PER_PERFECT = 1 / 8;
   const DOPA_TIME = 6;          // seconds of auto high-speed skipping
   const DOPA_VY = 3.0, DOPA_VX_MIN = 22, DOPA_VX_MAX = 34;
@@ -230,6 +234,7 @@
   let bounces, perfects, combo, maxCombo, sinkT, slideRip, dopaCount;
   let gauge = 0, dopaOn = false, dopaT = 0, preVx = 0, preVy = 0, dopaHits = 0, dopaVx = 0, dopaFx = 0, easeRate = 6;
   let hazard = null, lastHazardAt = 0;
+  let peakVx = 0, peakVy = 0, pad = null;
   let camZ = 0, shake = 0, flashA = 0, lastFlash = -9, punch = 0;
   const ripples = [], parts = [], pops = [], confetti = [], trail = [];
 
@@ -240,6 +245,7 @@
     bounces = 0; perfects = 0; combo = 0; maxCombo = 0; sinkT = 0; slideRip = 0; dopaCount = 0;
     gauge = 0; dopaOn = false; dopaT = 0; dopaHits = 0; dopaFx = 0; easeRate = 6;
     hazard = null; lastHazardAt = 0;
+    peakVx = 0; peakVy = 0; pad = null;
     flashA = 0; punch = 0;
     ripples.length = parts.length = pops.length = confetti.length = trail.length = 0;
     mode = 'aim'; updateHud();
@@ -263,6 +269,7 @@
     const v = 9 + 13 * power, r = THROW_ANG * Math.PI / 180;
     st.vx = v * Math.cos(r); st.vy = v * Math.sin(r);
     hopVy = Math.sqrt(st.vy * st.vy + 2 * G * START.y);
+    peakVx = st.vx; peakVy = hopVy;
     charging = false; mode = 'fly';
     noise(0.18, 0.25, 1800, 0.7);
   }
@@ -290,6 +297,7 @@
     if (endingNext) { endingNext = false; mode = 'slide'; st.y = 0; st.vy = 0; if (easeVx !== null) { st.vx = easeVx; easeVx = null; } return; }
     const vyIn = Math.max(Math.abs(impactVy), restoreVy); restoreVy = 0;
     // bounce right away as if PERFECT; the real judgement adjusts it
+    if (pad && !pad.landed && pad.check === bounces) { pad.landed = true; pad.z = st.x; pad.t = 0; }
     awaiting = { t0: touchStart, vyIn, vxIn: st.vx };
     mode = 'fly'; st.y = 0.0001; st.vy = vyIn; hopVy = vyIn;
     tapUsed = false;
@@ -322,20 +330,49 @@
 
     // continue the hop on the judged trajectory: same position, new velocity
     let vyOut = aw.vyIn * g.e;
+    let vxOut = aw.vxIn * g.vxMul;
+    const onPad = pad && pad.landed && !pad.done && pad.check === bounces;
+    if (onPad) pad.done = true;
+    if (perfect) {
+      // win back lost speed and height: a share each PERFECT, everything on a leaf
+      const share = onPad ? 1 : RECOVER;
+      const before = vxOut;
+      vxOut += Math.max(0, peakVx - vxOut) * share;
+      vyOut += Math.max(0, peakVy - vyOut) * share;
+      const gain = Math.round((vxOut / before - 1) * 100);
+      if (onPad) {
+        pad.used = true;
+        popText('全回復！', st.x, 1.7, '#1d9a4a', 24);
+        setTimeout(() => chord(660, [0, 4, 7, 12], 0.3), 60);
+        splash(st.x, 14, 3.5);
+      } else if (gain >= 1) {
+        popText('回復 +' + gain + '%', st.x, 1.7, '#1d9a4a', 17);
+        tone(880, 0.12, 'sine', 0.12, 1.3);
+      }
+    } else if (onPad) popText('おしい！ 葉っぱはPERFECTで', st.x, 1.7, '#5b6b7a', 15);
     if (isCheck && perfect) vyOut = Math.max(vyOut, HOP_OVER_VY);
     const tau = Math.max(0, gameTime - aw.t0);
-    easeVx = aw.vxIn * g.vxMul;
+    easeVx = vxOut;
     if (vyOut !== aw.vyIn) {
       st.vy = vyOut - G * tau;
-      hopVy = Math.sqrt(st.vy * st.vy + 2 * G * Math.max(0, st.y));
+      hopVy = vyOut;      // the next landing bounces off the judged speed exactly, so heights never drift
     }
     lastBounceT = gameTime;
     tapUsed = false; pending = null; earlyFail = false;
 
     if (perfect && gauge >= 1) startDopa(vyOut);
     else if (vyOut < END_VY || easeVx < END_VX) endingNext = true;    // too slow: skims to a stop at the next landing
-    else maybeSpawnHazard();
+    else { maybeSpawnHazard(); maybeSpawnPad(); }
     updateHud(true);
+  }
+
+  function maybeSpawnPad() {
+    if (pad && !pad.landed) return;
+    if (hazard && !hazard.passed) return;
+    const t = tti();
+    if (t < 0.3 || (easeVx ?? st.vx) > peakVx * 0.9 || Math.random() > PAD_CHANCE) return;
+    pad = { check: bounces + 1, landed: false, done: false, used: false, z: 0, t: 0 };
+    popText('葉っぱだ！ PERFECTで全回復', st.x, 1.7, '#1d9a4a', 16);
   }
 
   // ---------- ドパガキモード ----------
@@ -345,7 +382,7 @@
     preVx = easeVx ?? st.vx; preVy = Math.max(vyAfter, END_VY + 0.5);
     dopaVx = Math.min(DOPA_VX_MAX, Math.max(DOPA_VX_MIN, preVx * 1.8));
     easeVx = dopaVx; easeRate = 4;
-    endingNext = false;
+    endingNext = false; pad = null;
     mode = 'fly'; st.vy = Math.min(st.vy, DOPA_VY); hopVy = Math.sqrt(st.vy * st.vy + 2 * G * Math.max(0, st.y));
     for (let i = 0; i < 8; i++) setTimeout(() => tone(330 * Math.pow(2, i / 4), 0.12, 'sawtooth', 0.06, 1.3), i * 45);
     confettiBurst(70); flash(0.3); buzz(60);
@@ -369,7 +406,7 @@
     const vy = DOPA_VY + (preVy - DOPA_VY) * ease;
     easeVx = dopaVx + (postVx - dopaVx) * ease; easeRate = 3;
     mode = 'fly'; st.y = 0.0001; st.vy = vy; hopVy = vy;
-    if (dopaT <= 0) endDopa();          // this hop is already a normal one; the next landing is the player's
+    if (dopaT <= 0) { peakVx = Math.max(peakVx, postVx); endDopa(); }          // this hop is already a normal one; the next landing is the player's
     else if (dopaT > DOPA_RAMP) maybeSpawnHazard();
     updateHud(true);
   }
@@ -469,11 +506,13 @@
   }
 
   function updateHud(bump) {
-    const key = st.x.toFixed(1) + '|' + Math.round(st.vx * 3.6) + '|' + bounces + '|' + combo + '|' + gauge.toFixed(3) + '|' + dopaOn;
+    const key = st.x.toFixed(1) + '|' + Math.round(st.vx * 3.6) + '|' + Math.round(peakVx * 3.6) + '|' + bounces + '|' + combo + '|' + gauge.toFixed(3) + '|' + dopaOn;
     if (key === hudCache && !bump) return;
     hudCache = key;
     elDist.innerHTML = Math.max(0, st.x).toFixed(1) + '<span>m</span>';
-    elSpeed.textContent = Math.round(Math.max(0, st.vx) * 3.6) + ' km/h';
+    const down = !dopaOn && peakVx > 0 && st.vx < peakVx * 0.97;
+    elSpeed.textContent = Math.round(Math.max(0, st.vx) * 3.6) + ' km/h' + (down ? '  ▼' + Math.round((1 - st.vx / peakVx) * 100) + '%' : '');
+    elSpeed.classList.toggle('down', down);
     elSkips.textContent = bounces;
     if (combo >= 2) {
       elCombo.textContent = combo + ' コンボ'; elCombo.classList.add('on');
@@ -537,6 +576,7 @@
     gameTime += dt;
     if (mode === 'aim' && charging) chargeT += dt;
 
+    if (pad && pad.landed) { pad.t += dt; if (pad.t > 1.4) pad = null; }
     if (dopaOn) {
       dopaT -= dt; gauge = Math.max(0, dopaT / DOPA_TIME);       // the mode itself ends at the next landing after this hits 0
       trail.push({ x: st.x, y: st.y, hue: (gameTime * 600) % 360 });
@@ -678,11 +718,19 @@
       const k = r.t / 1.6;
       flatEllipse(p, (0.15 + k * 1.1) * r.size, null, `rgba(255,255,255,${0.8 * (1 - k)})`, Math.max(1.5, p.k * 0.025));
     }
+    if (pad) {
+      const z = pad.landed ? pad.z : st.x + st.vx * tti();
+      const p = P(0, 0, z);
+      if (p && p.k > 1.2) drawLeaf(p, pad.landed ? Math.max(0, 1 - pad.t / 1.4) : 1, pad.landed && pad.used ? pad.t : 0);
+    }
     if (mode === 'fly' && !dopaOn) {
       const t = tti(), p = P(0, 0, st.x + st.vx * t);
       if (p && t < 0.7) {
         const must = hazard && !hazard.checked && hazard.check === bounces + 1 && !awaiting;
-        flatEllipse(p, 0.45, must ? 'rgba(255,60,40,.25)' : 'rgba(255,184,0,.18)', must ? 'rgba(255,60,40,.95)' : 'rgba(255,184,0,.95)', must ? 4 : 3);
+        const leaf = !must && pad && !pad.landed && pad.check === bounces + 1;
+        const ringFill = must ? 'rgba(255,60,40,.25)' : leaf ? 'rgba(40,200,90,.2)' : 'rgba(255,184,0,.18)';
+        const ringLine = must ? 'rgba(255,60,40,.95)' : leaf ? 'rgba(30,170,70,.95)' : 'rgba(255,184,0,.95)';
+        flatEllipse(p, 0.45, ringFill, ringLine, must || leaf ? 4 : 3);
         flatEllipse(p, 0.45 * (1 + t * 3.2), null, `rgba(255,255,255,${Math.min(1, 1.4 - t * 1.5)})`, 2.5);
       }
     }
@@ -729,6 +777,27 @@
     if (mode === 'aim') drawAim();
   }
 
+  function drawLeaf(p, alpha, glowT) {
+    const rx = 0.85 * p.k, ry = Math.max(2, rx * CAM_H / p.dz);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
+    if (glowT > 0) {
+      ctx.strokeStyle = `rgba(120,255,150,${Math.max(0, 0.9 - glowT)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * (1 + glowT * 1.5), ry * (1 + glowT * 1.5), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // lily pad with a notch, a lighter rim and a few veins
+    ctx.fillStyle = '#3f9e4b';
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7fd47a'; ctx.lineWidth = Math.max(1, rx * 0.04);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.97, ry * 0.97, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,255,190,.45)';
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * 0.3 + i * Math.PI * 0.32;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * rx * 0.85, Math.sin(a) * ry * 0.85); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff9ccf';
+    ctx.beginPath(); ctx.ellipse(rx * 0.45, -ry * 0.2 - rx * 0.08, rx * 0.12, rx * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   function buoy(m) {
     const p = P(-2.2, 0, m); if (!p || p.k < 1.5) return;
     const r = Math.max(2, 0.28 * p.k), bob = Math.sin(gameTime * 2 + m) * 0.04 * p.k;
