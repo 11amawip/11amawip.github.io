@@ -97,6 +97,7 @@
       <li>画面を<b>長押し</b>するとパワーゲージが動きます。<b>MAX</b>で離して投げよう</li>
       <li>石が<b>水面にふれる瞬間</b>にタップ！ <b>PERFECT</b>なら減速しません</li>
       <li>ちょっとずれると少し減速、大きくずれるともっと減速。遅くなりすぎると沈みます</li>
+      <li>たまに水面に<b>葉っぱ</b>が浮かぶ。その上に PERFECT で着水すると<b>全回復</b></li>
       <li>ときどき<b>2連・3連</b>！ 紫の輪が続けて来るので、テンポよくタップ</li>
       <li><b>カエルや鳥</b>が来たら、<b>赤い輪</b>の着水を PERFECT でとびこえよう。失敗するとぶつかって減速</li>
       <li>PERFECT で<b>ドパガキゲージ</b>がたまる。満タンで<b>ドパガキモード</b>！ タップなしで高速に跳ねて、おじゃまもはね飛ばします</li>
@@ -147,6 +148,7 @@
   const GAUGE_KEEP_ON_MISS = 0.4;     // anything but PERFECT keeps only 40% of the gauge
   const CHAIN_VY = 2.3;         // 2連/3連: short quick hops (about 0.23 s apart)
   const CHAIN_CHANCE = 0.35, CHAIN_GAP = 3;
+  const PAD_CHANCE = 0.1, PAD_GAP = 10, PAD_MIN_DOWN = 0.15;   // recovery leaf: rare, only when 15%+ slower, 10+ bounces apart
   const DOPA_TIME = 6;          // seconds of auto high-speed skipping
   const DOPA_VY = 3.0, DOPA_VX_MIN = 22, DOPA_VX_MAX = 34;
   const DOPA_RAMP = 1.5;        // last seconds of the mode: speed and hop height blend back to normal
@@ -158,16 +160,16 @@
     if (a <= PERFECT) return { kind: 'perfect', label: 'PERFECT!', color: '#ff7a3d', e: 1, vxMul: 1 };
     if (a <= NEAR) {
       const t = (a - PERFECT) / (NEAR - PERFECT);
-      return { kind: 'near', label: early ? 'ちょいはや' : 'ちょいおそ', color: '#2f9be0', e: 0.93 - 0.05 * t, vxMul: 0.96 - 0.04 * t };
+      return { kind: 'near', label: early ? 'ちょいはや' : 'ちょいおそ', color: '#2f9be0', e: 0.9 - 0.06 * t, vxMul: 0.94 - 0.05 * t };
     }
     if (a <= FAR) {
       const t = (a - NEAR) / (FAR - NEAR);
-      return { kind: 'far', label: early ? 'はやい' : 'おそい', color: '#5b7f99', e: 0.84 - 0.1 * t, vxMul: 0.89 - 0.07 * t };
+      return { kind: 'far', label: early ? 'はやい' : 'おそい', color: '#5b7f99', e: 0.78 - 0.1 * t, vxMul: 0.86 - 0.08 * t };
     }
-    return { kind: 'miss', label: !isFinite(off) ? 'ミス' : (early ? 'はやすぎ' : 'おそすぎ'), color: '#7a8a99', e: 0.6, vxMul: 0.72 };
+    return { kind: 'miss', label: !isFinite(off) ? 'ミス' : (early ? 'はやすぎ' : 'おそすぎ'), color: '#7a8a99', e: 0.5, vxMul: 0.65 };
   }
   // how much speed survives hitting a frog / bird, by how far the red-ring landing was off
-  function hitKeep(a) { return a <= NEAR ? 0.8 : a <= FAR ? 0.66 : 0.52; }
+  function hitKeep(a) { return a <= NEAR ? 0.75 : a <= FAR ? 0.6 : 0.45; }
 
   const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
                   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
@@ -236,7 +238,7 @@
   let bounces, perfects, combo, maxCombo, sinkT, slideRip, dopaCount;
   let gauge = 0, dopaOn = false, dopaT = 0, preVx = 0, preVy = 0, dopaHits = 0, dopaVx = 0, dopaFx = 0, easeRate = 6;
   let hazard = null, lastHazardAt = 0;
-  let peakVx = 0, chain = null, lastChainEnd = 0;
+  let peakVx = 0, peakVy = 0, chain = null, lastChainEnd = 0, pad = null, lastPadAt = 0;
   let camZ = 0, shake = 0, flashA = 0, lastFlash = -9, punch = 0;
   const ripples = [], parts = [], pops = [], confetti = [], trail = [];
 
@@ -247,7 +249,7 @@
     bounces = 0; perfects = 0; combo = 0; maxCombo = 0; sinkT = 0; slideRip = 0; dopaCount = 0;
     gauge = 0; dopaOn = false; dopaT = 0; dopaHits = 0; dopaFx = 0; easeRate = 6;
     hazard = null; lastHazardAt = 0;
-    peakVx = 0; chain = null; lastChainEnd = 0;
+    peakVx = 0; peakVy = 0; chain = null; lastChainEnd = 0; pad = null; lastPadAt = 0;
     flashA = 0; punch = 0;
     ripples.length = parts.length = pops.length = confetti.length = trail.length = 0;
     mode = 'aim'; updateHud();
@@ -271,7 +273,7 @@
     const v = 9 + 13 * power, r = THROW_ANG * Math.PI / 180;
     st.vx = v * Math.cos(r); st.vy = v * Math.sin(r);
     hopVy = Math.sqrt(st.vy * st.vy + 2 * G * START.y);
-    peakVx = st.vx;
+    peakVx = st.vx; peakVy = hopVy;
     charging = false; mode = 'fly';
     noise(0.18, 0.25, 1800, 0.7);
   }
@@ -304,6 +306,7 @@
     // inside a 2連/3連 the stone carries its normal hop height in chain.base
     if (chain && k === chain.start) chain.base = base;
     else if (chain && k > chain.start && k <= chainLast()) base = chain.base;
+    if (pad && !pad.landed && pad.check === k) { pad.landed = true; pad.z = st.x; pad.t = 0; }
     const planned = inChainShort(k) ? CHAIN_VY : base;
     // bounce right away as if PERFECT; the real judgement adjusts it
     awaiting = { t0: touchStart, vyIn: base, vxIn: st.vx, planned, sc: lenient ? LENIENT : 1 };
@@ -339,13 +342,25 @@
     splash(st.x, perfect ? 10 : 6, aw.vyIn * 0.35);
 
     // continue the hop on the judged trajectory: same position, new velocity
-    const baseOut = aw.vyIn * g.e;            // the normal hop height, after any slowdown
+    let baseOut = aw.vyIn * g.e;              // the normal hop height, after any slowdown
+    let vxOut = aw.vxIn * g.vxMul;
+    const onPad = pad && pad.landed && !pad.done && pad.check === k;
+    if (onPad) {
+      pad.done = true;
+      if (perfect) {                          // PERFECT on the leaf: back to the best speed and height of this run
+        pad.used = true;
+        baseOut = Math.max(baseOut, peakVy); vxOut = Math.max(vxOut, peakVx);
+        popText('全回復！', st.x, 1.7, '#1d9a4a', 24);
+        setTimeout(() => chord(660, [0, 4, 7, 12], 0.3), 60);
+        splash(st.x, 14, 3.5);
+      } else popText('おしい！ 葉っぱはPERFECTで', st.x, 1.7, '#5b6b7a', 15);
+    }
     let launch = baseOut;
     if (inChainShort(k)) { chain.base = baseOut; launch = CHAIN_VY; }
     else if (chain && k === chainLast()) { chain = null; lastChainEnd = k; }
     if (isCheck && perfect) launch = Math.max(launch, HOP_OVER_VY);
     const tau = Math.max(0, gameTime - aw.t0);
-    easeVx = aw.vxIn * g.vxMul;
+    easeVx = vxOut;
     if (launch !== aw.planned) {
       st.vy = launch - G * tau;
       hopVy = launch;     // the next landing bounces off the judged speed exactly, so heights never drift
@@ -355,8 +370,21 @@
 
     if (perfect && gauge >= 1) startDopa(baseOut);
     else if (baseOut < END_VY || easeVx < END_VX) endingNext = true;    // too slow: skims to a stop at the next landing
-    else if (!chain) { maybeSpawnHazard(); if (!hazard || hazard.passed) maybeSpawnChain(baseOut); }
+    else if (!chain) {
+      maybeSpawnHazard();
+      if (!hazard || hazard.passed) maybeSpawnChain(baseOut);
+      if (!chain && (!hazard || hazard.passed)) maybeSpawnPad();
+    }
     updateHud(true);
+  }
+
+  function maybeSpawnPad() {
+    if (pad && !pad.landed) return;
+    if (bounces - lastPadAt < PAD_GAP || tti() < 0.3) return;
+    if ((easeVx ?? st.vx) > peakVx * (1 - PAD_MIN_DOWN) || Math.random() > PAD_CHANCE) return;
+    pad = { check: bounces + 1, landed: false, done: false, used: false, z: 0, t: 0 };
+    lastPadAt = bounces;
+    popText('葉っぱだ！ PERFECTで全回復', st.x, 1.7, '#1d9a4a', 16);
   }
 
   // 2連 / 3連: the next landing starts a run of short quick hops
@@ -375,7 +403,7 @@
     preVx = easeVx ?? st.vx; preVy = Math.max(vyAfter, END_VY + 0.5);
     dopaVx = Math.min(DOPA_VX_MAX, Math.max(DOPA_VX_MIN, preVx * 1.8));
     easeVx = dopaVx; easeRate = 4;
-    endingNext = false; chain = null;
+    endingNext = false; chain = null; pad = null;
     mode = 'fly'; st.vy = Math.min(st.vy, DOPA_VY); hopVy = Math.sqrt(st.vy * st.vy + 2 * G * Math.max(0, st.y));
     for (let i = 0; i < 8; i++) setTimeout(() => tone(330 * Math.pow(2, i / 4), 0.12, 'sawtooth', 0.06, 1.3), i * 45);
     confettiBurst(70); flash(0.3); buzz(60);
@@ -570,6 +598,7 @@
     gameTime += dt;
     if (mode === 'aim' && charging) chargeT += dt;
 
+    if (pad && pad.landed) { pad.t += dt; if (pad.t > 1.4) pad = null; }
     if (dopaOn) {
       dopaT -= dt; gauge = Math.max(0, dopaT / DOPA_TIME);       // the mode itself ends at the next landing after this hits 0
       trail.push({ x: st.x, y: st.y, hue: (gameTime * 600) % 360 });
@@ -711,14 +740,20 @@
       const k = r.t / 1.6;
       flatEllipse(p, (0.15 + k * 1.1) * r.size, null, `rgba(255,255,255,${0.8 * (1 - k)})`, Math.max(1.5, p.k * 0.025));
     }
+    if (pad) {
+      const z = pad.landed ? pad.z : st.x + st.vx * tti();
+      const q = P(0, 0, z);
+      if (q && q.k > 1.2) drawLeaf(q, pad.landed ? Math.max(0, 1 - pad.t / 1.4) : 1, pad.landed && pad.used ? pad.t : 0);
+    }
     if (mode === 'fly' && !dopaOn) {
       const t = tti(), p = P(0, 0, st.x + st.vx * t);
       const must = hazard && !hazard.checked && hazard.check === bounces + 1 && !awaiting;
       const inChain = !must && chain && bounces + 1 >= chain.start;
+      const leaf = !must && !inChain && pad && !pad.landed && pad.check === bounces + 1;
       if (p && (t < 0.7 || inChain)) {
-        const ringFill = must ? 'rgba(255,60,40,.25)' : inChain ? 'rgba(138,63,252,.2)' : 'rgba(255,184,0,.18)';
-        const ringLine = must ? 'rgba(255,60,40,.95)' : inChain ? 'rgba(138,63,252,.95)' : 'rgba(255,184,0,.95)';
-        flatEllipse(p, 0.45, ringFill, ringLine, must || inChain ? 4 : 3);
+        const ringFill = must ? 'rgba(255,60,40,.25)' : inChain ? 'rgba(138,63,252,.2)' : leaf ? 'rgba(40,200,90,.2)' : 'rgba(255,184,0,.18)';
+        const ringLine = must ? 'rgba(255,60,40,.95)' : inChain ? 'rgba(138,63,252,.95)' : leaf ? 'rgba(30,170,70,.95)' : 'rgba(255,184,0,.95)';
+        flatEllipse(p, 0.45, ringFill, ringLine, must || inChain || leaf ? 4 : 3);
         if (t < 0.7) flatEllipse(p, 0.45 * (1 + t * 3.2), null, `rgba(255,255,255,${Math.min(1, 1.4 - t * 1.5)})`, 2.5);
       }
       // the rest of a 2連/3連, shown ahead so the rhythm can be read
@@ -775,6 +810,28 @@
     ctx.globalAlpha = 1;
 
     if (mode === 'aim') drawAim();
+  }
+
+  function drawLeaf(p, alpha, glowT) {
+    const rx = 0.85 * p.k, ry = Math.max(2, rx * CAM_H / p.dz);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(p.x, p.y);
+    if (glowT > 0) {
+      ctx.strokeStyle = `rgba(120,255,150,${Math.max(0, 0.9 - glowT)})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * (1 + glowT * 1.5), ry * (1 + glowT * 1.5), 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    // lily pad with a notch, a lighter rim and a few veins
+    ctx.fillStyle = '#3f9e4b';
+    ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#7fd47a'; ctx.lineWidth = Math.max(1, rx * 0.04);
+    ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.97, ry * 0.97, 0, -Math.PI * 0.42, Math.PI * 1.42); ctx.stroke();
+    ctx.strokeStyle = 'rgba(200,255,190,.45)';
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * 0.3 + i * Math.PI * 0.32;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * rx * 0.85, Math.sin(a) * ry * 0.85); ctx.stroke();
+    }
+    ctx.fillStyle = '#ff9ccf';
+    ctx.beginPath(); ctx.ellipse(rx * 0.45, -ry * 0.2 - rx * 0.08, rx * 0.12, rx * 0.09, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function buoy(m) {
