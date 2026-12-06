@@ -1,0 +1,1377 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ヌシの逆襲 — モンスターになって狩人を追い返すアクション｜開発中のりゃまさん</title>
+<link rel="icon" href="../../img/avatar.png">
+<link rel="canonical" href="https://11amawip.github.io/play/nushi/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://11amawip.github.io/play/nushi/">
+<meta property="og:title" content="ヌシの逆襲 — きみは狩られる側のモンスターだ">
+<meta property="og:description" content="縄張りに来た狩人たちを、かみつき・しっぽ・突進・咆哮で追い返せ！">
+<meta property="og:image" content="https://11amawip.github.io/img/play-nushi.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@11amawip">
+<meta name="description" content="きみは森のヌシ。縄張りに来た狩人パーティを、かみつき・しっぽ・突進・咆哮で追い返すブラウザアクション。">
+<meta name="theme-color" content="#1d2a14">
+<style>
+  :root { color-scheme:dark; --ink:#fbf6e8; --gold:#ffd25a; --red:#ff5a4a; --green:#9be36a; --bg:#1d2a14;
+    --panel:rgba(26,22,14,.95); --line:rgba(255,210,90,.28); --soft:rgba(255,210,90,.08); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:none; overscroll-behavior:none; }
+  button { font-family:inherit; color:inherit; }
+  canvas#c { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  [hidden] { display:none !important; }
+
+  .hud { position:fixed; top:max(8px, env(safe-area-inset-top)); left:max(10px, env(safe-area-inset-left)); right:max(10px, env(safe-area-inset-right));
+    display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; font-weight:800; }
+  .mon { width:min(320px, 56vw); }
+  .mon .nm { font-size:13px; letter-spacing:.05em; text-shadow:0 1px 3px #000; display:flex; align-items:center; gap:6px; }
+  .tag { font-size:11px; padding:1px 7px; border-radius:99px; background:var(--red); color:#fff; animation:beat .6s infinite; }
+  .tag.y { background:var(--gold); color:#2a1c00; animation:none; }
+  .bar { height:12px; border-radius:99px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.18); overflow:hidden; margin-top:4px; position:relative; }
+  .bar i { display:block; height:100%; width:100%; border-radius:99px; transition:width .12s; }
+  .bar.hp { height:16px; }
+  .bar.hp i { background:linear-gradient(90deg,#4fc94f,#9be36a); }
+  .bar.hp i.low { background:linear-gradient(90deg,#d8392b,#ff7a4a); }
+  .bar.hp b { position:absolute; inset:0; display:block; background:rgba(255,255,255,.55); width:0; transition:width .6s .25s; z-index:-1; }
+  .bar.st { height:8px; }
+  .bar.st i { background:#ffd25a; }
+  .bar.st i.ex { background:#8a7a55; }
+  .bar.rg { height:6px; width:70%; }
+  .bar.rg i { background:linear-gradient(90deg,#ff8a3a,#ff3a3a); }
+  .bar.rg i.on { background:linear-gradient(90deg,#ff3a3a,#ffd25a,#ff3a3a); background-size:200% 100%; animation:rb .8s linear infinite; }
+  @keyframes rb { to { background-position:-200% 0; } }
+  @keyframes beat { 50% { transform:scale(1.12); } }
+  .rt { text-align:right; }
+  .time { font-size:26px; font-variant-numeric:tabular-nums; text-shadow:0 2px 4px #000; line-height:1; }
+  .time small { display:block; font-size:10px; letter-spacing:.15em; opacity:.75; }
+  .carts { margin-top:4px; font-size:13px; text-shadow:0 1px 3px #000; }
+  .carts i { font-style:normal; opacity:.3; }
+  .carts i.on { opacity:1; }
+  .party { margin-top:6px; display:flex; flex-direction:column; gap:3px; align-items:flex-end; }
+  .pm { display:flex; align-items:center; gap:5px; font-size:11px; text-shadow:0 1px 2px #000; }
+  .pm .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .pm .hb { width:54px; height:5px; border-radius:9px; background:rgba(0,0,0,.6); overflow:hidden; }
+  .pm .hb i { display:block; height:100%; background:#fff; }
+  .pm.away { opacity:.4; }
+  .pbtn { pointer-events:auto; appearance:none; border:1px solid rgba(255,255,255,.25); background:rgba(0,0,0,.4); border-radius:99px; width:36px; height:36px; font-size:15px; cursor:pointer; margin-left:8px; vertical-align:top; }
+
+  .pad { position:fixed; right:max(12px, env(safe-area-inset-right)); bottom:max(14px, env(safe-area-inset-bottom)); width:210px; height:200px; pointer-events:none; }
+  .ab { position:absolute; pointer-events:auto; appearance:none; border:2px solid rgba(255,255,255,.4); border-radius:50%;
+    background:rgba(20,16,8,.55); color:#fff; font-weight:900; font-size:12px; line-height:1.1; cursor:pointer; touch-action:none;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; --cd:0; overflow:hidden; }
+  .ab::after { content:""; position:absolute; inset:0; border-radius:50%; background:conic-gradient(rgba(0,0,0,.65) calc(var(--cd) * 360deg), transparent 0); }
+  .ab span { font-size:22px; line-height:1; margin-bottom:2px; position:relative; z-index:1; }
+  .ab em { font-style:normal; position:relative; z-index:1; }
+  .ab.on { transform:scale(.92); background:rgba(255,210,90,.45); }
+  .ab.no { opacity:.45; }
+  .ab.bite { width:92px; height:92px; right:0; bottom:0; border-color:var(--gold); }
+  .ab.bite span { font-size:30px; }
+  .ab.tail { width:70px; height:70px; right:100px; bottom:0; }
+  .ab.charge { width:70px; height:70px; right:8px; bottom:100px; }
+  .ab.roar { width:62px; height:62px; right:92px; bottom:84px; }
+  .ab.roar.ready { border-color:var(--red); box-shadow:0 0 14px rgba(255,90,74,.7); }
+
+  .keys { position:fixed; left:50%; transform:translateX(-50%); bottom:10px; font-size:12px; opacity:.75; text-shadow:0 1px 3px #000; white-space:nowrap; pointer-events:none; }
+  .keys b { display:inline-block; padding:0 6px; margin:0 2px; border-radius:5px; background:rgba(255,255,255,.18); }
+  .msg { position:fixed; left:0; right:0; top:28%; text-align:center; font-weight:900; font-size:30px; pointer-events:none;
+    text-shadow:0 3px 0 #000, 0 0 18px rgba(0,0,0,.8); opacity:0; transition:opacity .25s; padding:0 16px; }
+  .msg.on { opacity:1; }
+  .msg small { display:block; font-size:15px; margin-top:6px; opacity:.9; }
+
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background:rgba(12,10,4,.6); }
+  .card { max-width:480px; width:100%; max-height:100%; overflow-y:auto; touch-action:pan-y; text-align:center; padding:18px 16px;
+    border-radius:22px; background:var(--panel); border:1px solid var(--line); box-shadow:0 10px 40px rgba(0,0,0,.5); }
+  .sub { margin:0; opacity:.7; font-size:11px; letter-spacing:.2em; }
+  h1 { margin:4px 0 6px; font-size:36px; line-height:1.15; color:var(--gold); text-shadow:0 3px 0 #5a2a10; letter-spacing:.04em; }
+  h1 small { display:block; font-size:14px; color:var(--ink); text-shadow:none; letter-spacing:.1em; margin-top:4px; }
+  .lead { font-size:13px; line-height:1.7; opacity:.9; margin:6px 0 12px; }
+  .qs { display:flex; flex-direction:column; gap:8px; text-align:left; }
+  .q { appearance:none; width:100%; border:1px solid var(--line); background:var(--soft); border-radius:14px; padding:10px 12px; cursor:pointer; text-align:left;
+    display:grid; grid-template-columns:auto 1fr auto; gap:2px 10px; align-items:center; }
+  .q:hover:not(:disabled) { background:rgba(255,210,90,.16); }
+  .q:disabled { opacity:.4; cursor:default; }
+  .q .no { grid-row:span 2; font-size:20px; font-weight:900; color:var(--gold); width:28px; text-align:center; }
+  .q .qn { font-weight:900; font-size:15px; }
+  .q .st { grid-row:span 2; font-size:15px; color:var(--gold); letter-spacing:1px; }
+  .q .qp { font-size:11px; opacity:.75; }
+  .how { margin-top:12px; font-size:12px; line-height:1.7; text-align:left; padding:10px 12px; border-radius:14px; background:rgba(0,0,0,.3); }
+  .how b { color:var(--gold); }
+  .btn { appearance:none; border:0; border-radius:999px; padding:13px 34px; font-size:19px; font-weight:900; color:#2a1c00; background:var(--gold);
+    box-shadow:0 4px 0 #9a6a10; cursor:pointer; }
+  .btn:active { transform:translateY(2px); box-shadow:0 2px 0 #9a6a10; }
+  .btn.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); box-shadow:none; font-size:15px; padding:11px 22px; }
+  .row { display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; margin-top:14px; }
+  .big { font-size:30px; font-weight:900; color:var(--gold); margin:4px 0; }
+  .big.lose { color:#ff8a7a; }
+  .stars { font-size:34px; letter-spacing:4px; color:var(--gold); }
+  .stars i { font-style:normal; opacity:.2; }
+  .stars i.on { opacity:1; }
+  .stat { display:grid; grid-template-columns:1fr auto; gap:4px 16px; max-width:280px; margin:10px auto 0; font-size:14px; text-align:left; }
+  .stat b { text-align:right; font-variant-numeric:tabular-nums; }
+  .cm { font-size:13px; opacity:.85; margin-top:10px; line-height:1.6; }
+  .toprow { display:flex; justify-content:space-between; align-items:center; margin-bottom:2px; }
+  .iconbtn { appearance:none; border:1px solid var(--line); background:var(--soft); border-radius:999px; width:38px; height:38px; font-size:17px; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+  .qd { font-size:13px; line-height:1.6; opacity:.9; margin:8px 0; }
+  .roster { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:8px 0; }
+  .roster span { font-size:12px; font-weight:800; padding:4px 10px; border-radius:99px; border:1px solid; }
+  @media (max-height:600px) { .pad { transform:scale(.85); transform-origin:bottom right; } h1 { font-size:28px; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="mon">
+    <div class="nm">岩角竜 ゴウガ <span class="tag" id="tagRage" hidden>怒り</span><span class="tag y" id="tagTired" hidden>つかれ</span></div>
+    <div class="bar hp"><b id="hpLag"></b><i id="hpFill"></i></div>
+    <div class="bar st"><i id="stFill"></i></div>
+    <div class="bar rg"><i id="rgFill"></i></div>
+  </div>
+  <div class="rt">
+    <div><span class="time" id="time" style="display:inline-block"><small>のこり</small>3:00</span><button class="pbtn" id="pauseBtn" aria-label="一時停止">⏸</button></div>
+    <div class="carts" id="carts"></div>
+    <div class="party" id="party"></div>
+  </div>
+</div>
+
+<div class="pad" id="pad" hidden>
+  <button class="ab bite" data-a="bite"><span>🦷</span><em>かみつき</em></button>
+  <button class="ab tail" data-a="tail"><span>🌀</span><em>しっぽ</em></button>
+  <button class="ab charge" data-a="charge"><span>💨</span><em>突進</em></button>
+  <button class="ab roar" data-a="roar"><span>📢</span><em>咆哮</em></button>
+</div>
+<div class="keys" id="keys" hidden>移動 <b>WASD</b>/<b>矢印</b>　<b>J</b> かみつき　<b>K</b> しっぽ　<b>L</b> 突進　<b>Space</b> 咆哮</div>
+<div class="msg" id="msg"></div>
+
+<div class="overlay" id="title">
+  <div class="card">
+    <div class="toprow">
+      <a class="iconbtn" href="../../" aria-label="開発中のりゃまさんのページへ">🏠</a>
+      <p class="sub">MONSTER SIDE ACTION</p>
+      <button class="iconbtn" id="soundBtn" aria-label="音のオン・オフ">🔊</button>
+    </div>
+    <h1>ヌシの逆襲<small>〜 狩られる側の縄張りバトル 〜</small></h1>
+    <p class="lead">きみは森のヌシ「岩角竜ゴウガ」。<br>縄張りに来た狩人たちを <b>3回撤退</b> させるか、<br><b>時間いっぱい生きのびれば</b> 勝ち！</p>
+    <div class="qs" id="qs"></div>
+    <div class="how">
+      <b>🦷 かみつき</b> 前に鋭くかむ。草食獣を食べると回復<br>
+      <b>🌀 しっぽ</b> まわりをまとめて吹っ飛ばす。罠もこわせる<br>
+      <b>💨 突進</b> 一直線に大ダメージ。岩にぶつかると目を回す<br>
+      <b>📢 咆哮</b> 近くの狩人をすくませる<br>
+      <b>😡 怒り</b> ダメージを受けるとたまる。満タンで攻撃力アップ<br>
+      <b>🪺 巣</b> 右上の巣でじっとすると眠って回復（寝込みは危険！）<br>
+      <b>⚠️ 赤い印</b> は狩人の攻撃の合図。よけよう。罠にかかったらボタン連打！
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="brief" hidden>
+  <div class="card">
+    <p class="sub" id="bNo">QUEST 1</p>
+    <div class="big" id="bName"></div>
+    <p class="qd" id="bDesc"></p>
+    <div class="roster" id="bRoster"></div>
+    <p class="cm" id="bLimit"></p>
+    <div class="row"><button class="btn ghost" id="bBack">もどる</button><button class="btn" id="bGo">縄張りへ！</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="pause" hidden>
+  <div class="card">
+    <div class="big">ひと休み</div>
+    <div class="row"><button class="btn ghost" id="pQuit">クエスト選択へ</button><button class="btn" id="pResume">つづける</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="result" hidden>
+  <div class="card">
+    <p class="sub" id="rSub">QUEST CLEAR</p>
+    <div class="big" id="rBig"></div>
+    <div class="stars" id="rStars"></div>
+    <div class="stat" id="rStat"></div>
+    <p class="cm" id="rCm"></p>
+    <div class="row"><button class="btn ghost" id="rMenu">クエスト選択へ</button><button class="btn" id="rNext">つぎへ</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const hyp = Math.hypot;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = a => a[(Math.random() * a.length) | 0];
+const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+const turnTo = (a, b, s) => { const d = angDiff(a, b); return a + clamp(d, -s, s); };
+const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+function mulberry(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- world ---------- */
+const W = 2200, H = 1500;
+const NEST = { x: W - 250, y: 230, r: 95 };
+const CAMP = { x: 90, y: H / 2 };
+const TYPES = {
+  great: { jp: '大剣', hp: 190, spd: 135, color: '#e0503c', dist: 92 },
+  dual:  { jp: '双剣', hp: 135, spd: 205, color: '#f29a22', dist: 70 },
+  bow:   { jp: '弓',   hp: 115, spd: 170, color: '#4bb04b', dist: 360 },
+  horn:  { jp: '笛', hp: 160, spd: 155, color: '#a06ddc', dist: 85 },
+  trap:  { jp: '罠師', hp: 130, spd: 175, color: '#3a8ee6', dist: 240 },
+};
+const NAMES = ['タクミ', 'ハル', 'ミオ', 'ソラ', 'リク', 'コハク', 'ナギ', 'ユズ', 'カイ', 'ツムギ', 'ヒナタ', 'ジン', 'ルカ', 'サク'];
+const QUESTS = [
+  { name: 'はじめての狩人', desc: '新米の二人組がやってきた。まずは体の動かし方を覚えよう。赤い印が出たら、その場所からはなれること。', party: ['great', 'bow'], time: 180, hp: .8, atk: .7, dodge: .05, think: 1.3, seed: 7 },
+  { name: '双剣コンビと笛吹き', desc: 'すばしっこい双剣が二人。後ろの笛吹きは仲間を回復する。先にだまらせよう。', party: ['dual', 'dual', 'horn'], time: 180, hp: .9, atk: .8, dodge: .15, think: 1.15, seed: 21 },
+  { name: '罠にご用心', desc: '罠師がいる。地面のしかけを踏むと動けなくなる。しっぽで罠をこわせるぞ。閃光は背を向ければ効かない。', party: ['great', 'trap', 'bow'], time: 200, hp: 1, atk: .9, dodge: .2, think: 1.05, seed: 33 },
+  { name: '熟練パーティ', desc: '息の合った4人組。囲まれないように、突進で抜け出そう。', party: ['great', 'dual', 'bow', 'horn'], time: 210, hp: 1.05, atk: .95, dodge: .28, think: 1, seed: 47 },
+  { name: '伝説の狩人団', desc: '数々のヌシを倒してきた名うての狩人たち。縄張りの意地を見せろ！', party: ['great', 'dual', 'trap', 'horn'], time: 240, hp: 1.25, atk: 1.1, dodge: .38, think: .85, seed: 59 },
+];
+const LINES = {
+  start: ['よし、狩るぞ！', 'でっかいな…', '気を引きしめて！', '今日こそ倒す！'],
+  hurt: ['いってぇ！', 'ぐはっ', 'つよい…！', 'うわっ'],
+  roar: ['うるさっ！', '耳が〜！', 'ひぃっ'],
+  flee: ['いったん下がる！', '回復します！', 'ちょっと待って！'],
+  drink: ['ゴクゴク…'],
+  cart: ['うわぁぁ！', 'もうダメ〜', '撤退！'],
+  ally: ['大丈夫か！', 'まずいぞ…', 'あと何回いける…？'],
+  trapped: ['罠にかかった！', '今だ、たたけ！'],
+  flash: ['閃光いくよ！'],
+  flashOk: ['閃光ヒット！'],
+  flashNg: ['見てない…！'],
+  limp: ['足を引きずってる！', 'もう少しだ！'],
+  rage: ['怒ったぞ！', '気をつけろ！'],
+  sleep: ['寝てるぞ…', 'チャンスだ！'],
+  song: ['♪回復するよ', '♪〜'],
+  tired: ['バテてるぞ！'],
+  dizzy: ['目を回してる！'],
+  trapSet: ['罠しかけた！'],
+};
+
+let obs = [], ponds = [], decor = [], flowers = [];
+function genWorld(seed) {
+  const R = mulberry(seed);
+  obs = []; ponds = []; decor = []; flowers = [];
+  for (let i = 0; i < 2; i++) {
+    for (let k = 0; k < 40; k++) {
+      const x = 400 + R() * (W - 800), y = 300 + R() * (H - 600);
+      if (hyp(x - W / 2, y - H / 2) < 260) continue;
+      if (ponds.some(p => hyp(p.x - x, p.y - y) < 600)) continue;
+      ponds.push({ x, y, rx: 130 + R() * 70, ry: 80 + R() * 40, a: R() * Math.PI }); break;
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    for (let k = 0; k < 60; k++) {
+      const x = 150 + R() * (W - 300), y = 140 + R() * (H - 280);
+      const tree = R() < .55;
+      const r = tree ? 34 + R() * 18 : 30 + R() * 42;
+      if (hyp(x - NEST.x, y - NEST.y) < 230 || hyp(x - CAMP.x, y - CAMP.y) < 260 || hyp(x - W / 2 - 150, y - H / 2) < 260) continue;
+      if (obs.some(o => hyp(o.x - x, o.y - y) < o.r + r + 110)) continue;
+      if (ponds.some(p => hyp(p.x - x, p.y - y) < Math.max(p.rx, p.ry) + r + 20)) continue;
+      const pts = []; const n = 9;
+      for (let j = 0; j < n; j++) pts.push(.82 + R() * .3);
+      obs.push({ x, y, r, type: tree ? 'tree' : 'rock', pts, hue: R() }); break;
+    }
+  }
+  for (let i = 0; i < 420; i++) decor.push({ x: R() * W, y: R() * H, s: 4 + R() * 7, k: R() });
+  for (let i = 0; i < 140; i++) flowers.push({ x: R() * W, y: R() * H, c: ['#fff6c8', '#ffb3c7', '#c9b8ff', '#ffe066'][(R() * 4) | 0] });
+  for (let i = 0; i < 60; i++) decor.push({ x: R() * W, y: R() * H, s: 40 + R() * 90, k: -1 });
+}
+function inPond(x, y) {
+  for (const p of ponds) {
+    const c = Math.cos(-p.a), s = Math.sin(-p.a), dx = x - p.x, dy = y - p.y;
+    const u = (dx * c - dy * s) / p.rx, v = (dx * s + dy * c) / p.ry;
+    if (u * u + v * v < 1) return true;
+  }
+  return false;
+}
+function pushOut(e, r) {
+  let hit = null;
+  for (const o of obs) {
+    const dx = e.x - o.x, dy = e.y - o.y, d = hyp(dx, dy), m = o.r + r;
+    if (d < m && d > 0.01) { e.x = o.x + dx / d * m; e.y = o.y + dy / d * m; hit = o; }
+  }
+  const pad = 40 + r * .3;
+  if (e.x < pad) { e.x = pad; hit = hit || 'wall'; } if (e.x > W - pad) { e.x = W - pad; hit = hit || 'wall'; }
+  if (e.y < pad) { e.y = pad; hit = hit || 'wall'; } if (e.y > H - pad) { e.y = H - pad; hit = hit || 'wall'; }
+  return hit;
+}
+
+/* ---------- audio ---------- */
+let AC = null, master = null, soundOn = ls.get('nushi-sound') !== '0';
+function audio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = .5; master.connect(AC.destination); } catch (e) { AC = null; }
+}
+let noiseBuf = null;
+function noise(dur, f0, f1, vol, type = 'lowpass', q = 1) {
+  if (!AC || !soundOn) return;
+  if (!noiseBuf) { noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t = AC.currentTime, s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain();
+  s.buffer = noiseBuf; s.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + dur + .02);
+}
+function tone(f0, f1, dur, vol, type = 'sine', delay = 0) {
+  if (!AC || !soundOn) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .02);
+}
+const SFX = {
+  bite() { noise(.12, 3000, 400, .5); tone(180, 60, .12, .3, 'square'); },
+  whoosh() { noise(.35, 300, 2500, .35, 'bandpass', 2); },
+  thud() { tone(120, 35, .3, .6); noise(.2, 800, 80, .5); },
+  hit() { noise(.08, 4000, 800, .35, 'highpass'); tone(300, 120, .08, .2, 'square'); },
+  hurt() { tone(90, 45, .2, .5, 'sawtooth'); noise(.1, 1500, 300, .3); },
+  roar() { noise(1.2, 500, 120, .7, 'lowpass', 3); tone(110, 55, 1.1, .35, 'sawtooth'); tone(166, 70, 1, .2, 'sawtooth'); },
+  arrow() { tone(1800, 900, .06, .12, 'triangle'); },
+  trap() { tone(900, 500, .1, .3, 'square'); tone(600, 300, .15, .25, 'square', .08); },
+  flash() { tone(2400, 3000, .4, .25, 'sine'); noise(.3, 8000, 3000, .3, 'highpass'); },
+  cart() { [523, 392, 330, 262].forEach((f, i) => tone(f, f * .98, .16, .18, 'triangle', i * .1)); },
+  heal() { [523, 659, 784].forEach((f, i) => tone(f, f, .18, .12, 'sine', i * .08)); },
+  eat() { tone(300, 500, .1, .2, 'triangle'); tone(400, 650, .1, .2, 'triangle', .12); },
+  win() { [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, f, .3, .2, 'triangle', i * .12)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, f * .97, .35, .2, 'sawtooth', i * .18)); },
+  warn() { tone(880, 880, .07, .06, 'square'); },
+};
+
+/* ---------- canvas ---------- */
+const cv = $('c'), g = cv.getContext('2d');
+let sw = 0, sh = 0, dpr = 1, zoom = 1;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1); sw = innerWidth; sh = innerHeight;
+  cv.width = Math.round(sw * dpr); cv.height = Math.round(sh * dpr);
+  zoom = clamp(hyp(sw, sh) / 1150, .62, 1.5);
+}
+addEventListener('resize', resize); resize();
+const touchUI = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+/* ---------- state ---------- */
+let mode = 'title', Q = null, qi = 0, M = null, hunters = [], arrows = [], traps = [], parts = [], texts = [], critters = [], tele = [];
+let time = 0, elapsed = 0, carts = 0, cam = { x: W / 2, y: H / 2 }, shake = 0, flashFx = 0, msgT = 0, stats = null, endT = 0, endWin = false, slow = 0;
+let stars = (() => { try { return JSON.parse(ls.get('nushi-stars') || '[]'); } catch (e) { return []; } })();
+
+function newMonster() {
+  const m = { x: W / 2 + 150, y: H / 2, ang: Math.PI, r: 46, vx: 0, vy: 0, hp: 1500, maxHp: 1500, st: 100, rage: 0, raging: 0,
+    act: null, cd: { bite: 0, tail: 0, charge: 0, roar: 0 }, stun: 0, trapped: 0, trapObj: null, flashed: 0, tired: false,
+    sleep: false, still: 0, hitT: 0, walk: 0, tail: [], spin: 0, hitSet: null, lagHp: 1500, limpSaid: false, dizzy: 0 };
+  for (let i = 0; i < 9; i++) m.tail.push({ x: m.x + (i + 1) * 20, y: m.y });
+  return m;
+}
+function newHunter(type, i) {
+  const T = TYPES[type];
+  const h = { type, T, name: NAMES[(Q.seed + i * 5) % NAMES.length], x: CAMP.x + rnd(-20, 40), y: CAMP.y + (i - 1.5) * 50,
+    r: 15, hp: T.hp * Q.hp, maxHp: T.hp * Q.hp, st: 'move', t: 0, ang: 0, cd: rnd(1, 2.5), kx: 0, ky: 0, iv: 0, pot: 2,
+    say: '', sayT: 0, sayCd: 0, slot: (i / Q.party.length) * TAU + rnd(-.3, .3), atk: null, dodgeIn: -1, rollA: 0,
+    special: rnd(5, 9), special2: rnd(10, 14), walk: Math.random() * 10, hitT: 0, fade: 1, dmg: 0, idx: i };
+  return h;
+}
+function newCritter() {
+  for (let k = 0; k < 50; k++) {
+    const x = rnd(200, W - 200), y = rnd(200, H - 200);
+    if (M && hyp(x - M.x, y - M.y) < 500) continue;
+    if (obs.some(o => hyp(o.x - x, o.y - y) < o.r + 30)) continue;
+    return { x, y, ang: rnd(0, TAU), t: rnd(1, 3), alive: true, resp: 0, walk: 0, panic: 0 };
+  }
+  return { x: 300, y: 300, ang: 0, t: 1, alive: true, resp: 0, walk: 0, panic: 0 };
+}
+
+function startQuest(i) {
+  qi = i; Q = QUESTS[i];
+  genWorld(Q.seed);
+  M = newMonster();
+  hunters = Q.party.map((t, j) => newHunter(t, j));
+  arrows = []; traps = []; parts = []; texts = []; tele = [];
+  critters = [newCritter(), newCritter(), newCritter(), newCritter()];
+  time = Q.time; elapsed = 0; carts = 0; shake = 0; flashFx = 0; endT = 0; slow = 0;
+  stats = { dealt: 0, taken: 0, eaten: 0, slept: 0 };
+  cam.x = M.x; cam.y = M.y;
+  mode = 'play';
+  show(null);
+  $('hud').hidden = false; $('pad').hidden = !touchUI; $('keys').hidden = touchUI;
+  buildParty();
+  setTimeout(() => { if (hunters[0]) say(hunters[0], pick(LINES.start), true); }, 600);
+  banner('狩人がやってきた！', `${Q.party.length}人を3回撤退させろ`);
+  input.clear();
+  last = performance.now();
+}
+
+/* ---------- UI ---------- */
+function show(id) { ['title', 'brief', 'pause', 'result'].forEach(k => $(k).hidden = k !== id); }
+function buildTitle() {
+  const box = $('qs'); box.innerHTML = '';
+  QUESTS.forEach((q, i) => {
+    const s = stars[i] || 0, locked = i > 0 && !(stars[i - 1] > 0);
+    const b = document.createElement('button'); b.className = 'q'; b.disabled = locked;
+    b.innerHTML = `<span class="no">${i + 1}</span><span class="qn">${locked ? '？？？' : q.name}</span><span class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</span><span class="qp">${locked ? '前のクエストをクリアすると解放' : q.party.map(t => TYPES[t].jp).join('・') + '　' + Math.floor(q.time / 60) + '分' + (q.time % 60 ? q.time % 60 + '秒' : '')}</span>`;
+    b.onclick = () => { audio(); openBrief(i); };
+    box.appendChild(b);
+  });
+}
+function openBrief(i) {
+  const q = QUESTS[i];
+  $('bNo').textContent = 'QUEST ' + (i + 1); $('bName').textContent = q.name; $('bDesc').textContent = q.desc;
+  $('bRoster').innerHTML = q.party.map(t => `<span style="border-color:${TYPES[t].color};color:${TYPES[t].color}">${TYPES[t].jp}</span>`).join('');
+  $('bLimit').textContent = `制限時間 ${Math.floor(q.time / 60)}:${String(q.time % 60).padStart(2, '0')}　／　3回撤退させるか、時間いっぱい生きのびれば勝ち`;
+  $('bGo').onclick = () => startQuest(i);
+  show('brief');
+}
+$('bBack').onclick = () => show('title');
+$('soundBtn').onclick = () => { soundOn = !soundOn; ls.set('nushi-sound', soundOn ? '1' : '0'); $('soundBtn').textContent = soundOn ? '🔊' : '🔇'; audio(); };
+$('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+function pause() { if (mode !== 'play') return; mode = 'pause'; show('pause'); }
+$('pauseBtn').onclick = pause;
+$('pResume').onclick = () => { mode = 'play'; show(null); last = performance.now(); input.clear(); };
+$('pQuit').onclick = toTitle;
+$('rMenu').onclick = toTitle;
+function toTitle() { mode = 'title'; $('hud').hidden = true; $('pad').hidden = true; $('keys').hidden = true; buildTitle(); show('title'); }
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+
+let bannerTO = 0;
+function banner(t, s) {
+  const el = $('msg'); el.innerHTML = t + (s ? `<small>${s}</small>` : ''); el.classList.add('on');
+  clearTimeout(bannerTO); bannerTO = setTimeout(() => el.classList.remove('on'), 1800);
+}
+function buildParty() {
+  $('party').innerHTML = hunters.map((h, i) => `<div class="pm" id="pm${i}"><span>${h.name}</span><span class="dot" style="background:${h.T.color}"></span><span class="hb"><i id="ph${i}"></i></span></div>`).join('');
+}
+let hudT = 0;
+function updHud(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = .05;
+  const hpF = M.hp / M.maxHp;
+  $('hpFill').style.width = (hpF * 100) + '%'; $('hpFill').classList.toggle('low', hpF < .3);
+  $('hpLag').style.width = (M.lagHp / M.maxHp * 100) + '%';
+  $('stFill').style.width = M.st + '%'; $('stFill').classList.toggle('ex', M.tired);
+  $('rgFill').style.width = (M.raging > 0 ? M.raging / 18 * 100 : M.rage) + '%'; $('rgFill').classList.toggle('on', M.raging > 0);
+  $('tagRage').hidden = !(M.raging > 0); $('tagTired').hidden = !M.tired;
+  const t = Math.max(0, Math.ceil(time));
+  $('time').innerHTML = `<small>のこり</small>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+  $('carts').innerHTML = '撤退 ' + [0, 1, 2].map(i => `<i class="${i < carts ? 'on' : ''}">💨</i>`).join('');
+  hunters.forEach((h, i) => {
+    const el = $('pm' + i); if (!el) return;
+    el.classList.toggle('away', h.st === 'away' || h.st === 'cart');
+    $('ph' + i).style.width = (h.st === 'away' ? 0 : h.hp / h.maxHp * 100) + '%';
+  });
+  if (touchUI) {
+    for (const b of padBtns) {
+      const a = b.dataset.a, max = CD[a];
+      b.style.setProperty('--cd', clamp(M.cd[a] / max, 0, 1));
+      b.classList.toggle('no', !canAfford(a) && !M.trapped);
+      if (a === 'roar') b.classList.toggle('ready', M.cd.roar <= 0);
+    }
+  }
+}
+
+/* ---------- input ---------- */
+const keys = new Set();
+const input = {
+  stick: null, x: 0, y: 0, pressed: new Set(),
+  clear() { keys.clear(); this.stick = null; this.pressed.clear(); },
+};
+const KEYMAP = { KeyJ: 'bite', KeyZ: 'bite', KeyK: 'tail', KeyX: 'tail', KeyL: 'charge', KeyC: 'charge', Space: 'roar', KeyV: 'roar' };
+addEventListener('keydown', e => {
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') $('pResume').click(); return; }
+  if (mode !== 'play') return;
+  if (KEYMAP[e.code]) { e.preventDefault(); if (!e.repeat) act(KEYMAP[e.code]); }
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+  keys.add(e.code);
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+cv.addEventListener('pointerdown', e => {
+  if (mode !== 'play') return;
+  audio();
+  if (!input.stick && (e.clientX < sw * .6 || !touchUI)) {
+    input.stick = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+});
+cv.addEventListener('pointermove', e => { const s = input.stick; if (s && s.id === e.pointerId) { s.x = e.clientX; s.y = e.clientY; const dx = s.x - s.ox, dy = s.y - s.oy, d = hyp(dx, dy), R = 70; if (d > R) { s.ox = s.x - dx / d * R; s.oy = s.y - dy / d * R; } } });
+const endStick = e => { if (input.stick && input.stick.id === e.pointerId) input.stick = null; };
+cv.addEventListener('pointerup', endStick); cv.addEventListener('pointercancel', endStick);
+const padBtns = [...document.querySelectorAll('.ab')];
+for (const b of padBtns) {
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); b.classList.add('on'); act(b.dataset.a); });
+  const off = () => b.classList.remove('on');
+  b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+function readMove() {
+  let x = 0, y = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) x--; if (keys.has('KeyD') || keys.has('ArrowRight')) x++;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) y--; if (keys.has('KeyS') || keys.has('ArrowDown')) y++;
+  if (x || y) { const d = hyp(x, y); return { x: x / d, y: y / d, m: 1 }; }
+  const s = input.stick;
+  if (s) { const dx = s.x - s.ox, dy = s.y - s.oy, d = hyp(dx, dy); if (d > 8) return { x: dx / d, y: dy / d, m: clamp(d / 55, 0, 1) }; }
+  return { x: 0, y: 0, m: 0 };
+}
+
+/* ---------- monster ---------- */
+const COST = { bite: 9, tail: 20, charge: 30, roar: 22 };
+const CD = { bite: .45, tail: 1.4, charge: 2.6, roar: 11 };
+function canAfford(a) { return M.raging > 0 || (!M.tired && M.st >= COST[a] * .5); }
+function act(a) {
+  if (mode !== 'play' || !M || M.hp <= 0) return;
+  if (M.trapped > 0) { M.trapped = Math.max(0, M.trapped - .28); M.shakeT = .12; addPart(M.x + rnd(-30, 30), M.y + rnd(-30, 30), 'leaf', 3); return; }
+  if (M.sleep) { wake(); return; }
+  if (M.stun > 0 || M.flashed > 0 || M.act || M.cd[a] > 0) return;
+  if (!canAfford(a)) { if (M.tired) floatText(M.x, M.y - 70, 'ハァハァ…', '#ffd25a'); return; }
+  if (M.raging <= 0) M.st = Math.max(0, M.st - COST[a]);
+  if (M.st <= 0) M.tired = true;
+  M.cd[a] = CD[a];
+  M.act = { type: a, t: 0, done: false }; M.hitSet = new Set();
+  M.still = 0;
+  // hunters may try to dodge
+  const range = { bite: 150, tail: 170, charge: 420, roar: 0 }[a];
+  for (const h of hunters) {
+    if (!alive(h) || !['move', 'rec'].includes(h.st)) continue;
+    if (hyp(h.x - M.x, h.y - M.y) < range && Math.random() < Q.dodge) h.dodgeIn = rnd(.08, .22);
+  }
+  if (a === 'roar') { /* resolved later */ }
+}
+function wake() { if (!M.sleep) return; M.sleep = false; M.still = 0; floatText(M.x, M.y - 70, '！', '#fff'); }
+function monsterHit(dmg, sx, sy, src) {
+  if (M.hp <= 0 || endT) return;
+  if (M.sleep) { dmg *= 2; wake(); floatText(M.x, M.y - 90, '寝込みを襲われた！', '#ff8a7a'); }
+  if (M.trapped > 0) dmg *= 1.15;
+  dmg = Math.round(dmg * Q.atk);
+  M.hp = Math.max(0, M.hp - dmg); M.hitT = .15; stats.taken += dmg;
+  M.rage = Math.min(100, M.rage + dmg * .11);
+  floatText(M.x + rnd(-25, 25), M.y - 40 + rnd(-10, 10), dmg, '#ff6a5a', dmg >= 40);
+  addPart(lerp(M.x, sx, .5), lerp(M.y, sy, .5), 'spark', 6);
+  SFX.hurt(); shake = Math.max(shake, dmg >= 40 ? 10 : 5);
+  if (M.hp / M.maxHp < .25 && !M.limpSaid) { M.limpSaid = true; const h = randAlive(); if (h) say(h, pick(LINES.limp), true); }
+  if (M.hp <= 0) endGame(false);
+}
+function enterRage() {
+  M.raging = 18; M.rage = 0;
+  banner('ゴウガは怒り狂っている！', '攻撃力アップ・スタミナ無限');
+  const h = randAlive(); if (h) say(h, pick(LINES.rage), true);
+  doRoar(true);
+}
+function doRoar(big) {
+  SFX.roar(); shake = Math.max(shake, 14);
+  addPart(M.x + Math.cos(M.ang) * M.r, M.y + Math.sin(M.ang) * M.r, 'ring', 1);
+  for (const h of hunters) {
+    if (!alive(h) || h.iv > 0) continue;
+    const d = hyp(h.x - M.x, h.y - M.y);
+    if (d < (big ? 420 : 360)) { setSt(h, 'stun', big ? 2.2 : 1.8); h.atk = null; if (Math.random() < .6) say(h, pick(LINES.roar)); }
+  }
+}
+function hitHunter(h, dmg, kb, down, label) {
+  if (!alive(h) || M.hitSet.has(h)) return false;
+  M.hitSet.add(h);
+  if (h.iv > 0) { floatText(h.x, h.y - 30, 'ひらり', '#cfe8ff'); return false; }
+  if (M.raging > 0) dmg *= 1.4;
+  dmg = Math.round(dmg * rnd(.9, 1.1));
+  h.hp -= dmg; h.hitT = .15; stats.dealt += dmg;
+  M.rage = Math.min(100, M.rage + (M.raging > 0 ? 0 : dmg * .06));
+  const a = Math.atan2(h.y - M.y, h.x - M.x);
+  h.kx = Math.cos(a) * kb; h.ky = Math.sin(a) * kb;
+  floatText(h.x, h.y - 30, dmg, '#fff', dmg >= 40);
+  addPart(h.x, h.y, 'spark', 8); SFX.hit();
+  slow = Math.max(slow, dmg >= 40 ? .07 : .035);
+  if (h.hp <= 0) { cartHunter(h); return true; }
+  const armor = h.st === 'wind' && h.type === 'great' && !down;
+  if (!armor) { h.atk = null; setSt(h, down ? 'down' : 'flinch', down ? .9 : .3); }
+  if (dmg >= 30 && Math.random() < .5) say(h, pick(LINES.hurt));
+  return true;
+}
+function cartHunter(h) {
+  h.hp = 0; setSt(h, 'cart', 1.6); h.atk = null; carts++;
+  SFX.cart(); say(h, pick(LINES.cart), true);
+  addPart(h.x, h.y, 'smoke', 14);
+  if (M.raging <= 0) M.rage = Math.min(100, M.rage + 25);
+  const o = hunters.find(x => x !== h && alive(x)); if (o) setTimeout(() => say(o, pick(LINES.ally), true), 700);
+  if (carts >= 3) endGame(true);
+  else banner(`${h.name}を撤退させた！`, `あと ${3 - carts} 回`);
+}
+function updMonster(dt) {
+  const m = M;
+  for (const k in m.cd) m.cd[k] = Math.max(0, m.cd[k] - dt);
+  m.hitT = Math.max(0, m.hitT - dt); m.lagHp = m.lagHp > m.hp ? Math.max(m.hp, m.lagHp - m.maxHp * .25 * dt) : m.hp;
+  if (m.raging > 0) { m.raging -= dt; if (m.raging <= 0) { m.raging = 0; floatText(m.x, m.y - 80, '怒りがおさまった', '#ffd25a'); } }
+  else if (m.rage >= 100) enterRage();
+  // stamina
+  const regen = m.act ? 6 : m.tired ? 26 : 20;
+  m.st = Math.min(100, m.st + regen * dt);
+  if (m.tired && m.st >= 45) m.tired = false;
+  if (m.tired && Math.random() < dt * .5) { const h = randAlive(); if (h && Math.random() < .3) say(h, pick(LINES.tired)); }
+
+  let mv = readMove();
+  if (m.stun > 0) { m.stun -= dt; mv = { x: 0, y: 0, m: 0 }; }
+  if (m.flashed > 0) { m.flashed -= dt; mv = { x: 0, y: 0, m: 0 }; }
+  if (m.trapped > 0) {
+    m.trapped -= dt; mv = { x: 0, y: 0, m: 0 };
+    if (m.trapped <= 0) { m.trapped = 0; floatText(m.x, m.y - 70, '罠をふりほどいた！', '#9be36a'); addPart(m.x, m.y, 'leaf', 12); }
+  }
+  if (mv.m > 0 || m.act) { if (m.sleep) wake(); m.still = 0; }
+  // sleep at nest
+  const atNest = hyp(m.x - NEST.x, m.y - NEST.y) < NEST.r;
+  if (atNest && !m.act && mv.m === 0 && m.stun <= 0 && m.trapped <= 0 && m.hp < m.maxHp) {
+    m.still += dt;
+    if (m.still > 1.4 && !m.sleep) { m.sleep = true; floatText(m.x, m.y - 70, 'すやすや…', '#cfe8ff'); const h = randAlive(); if (h && Math.random() < .7) say(h, pick(LINES.sleep)); }
+  } else if (!atNest) m.still = 0;
+  if (m.sleep) {
+    const heal = 45 * dt; m.hp = Math.min(m.maxHp, m.hp + heal); stats.slept += heal; m.st = Math.min(100, m.st + 30 * dt);
+    if (Math.random() < dt * 1.5) addPart(m.x + 20, m.y - 50, 'z', 1);
+    if (m.hp >= m.maxHp) wake();
+  }
+
+  const spd = 215 * (m.raging > 0 ? 1.15 : 1) * (m.tired ? .68 : 1) * (m.hp / m.maxHp < .25 ? .85 : 1) * (inPond(m.x, m.y) ? .72 : 1);
+  let tx = 0, ty = 0;
+  const a = m.act;
+  if (a) {
+    a.t += dt;
+    if (a.type === 'bite') {
+      if (a.t < .14) { const tgt = aimTarget(170, 1.2); if (tgt) m.ang = turnTo(m.ang, Math.atan2(tgt.y - m.y, tgt.x - m.x), 12 * dt); }
+      if (a.t > .08 && a.t < .24) { tx = Math.cos(m.ang) * 300; ty = Math.sin(m.ang) * 300; }
+      if (a.t >= .14 && !a.done) {
+        a.done = true; SFX.bite();
+        const hx = m.x + Math.cos(m.ang) * (m.r + 34), hy = m.y + Math.sin(m.ang) * (m.r + 34);
+        addPart(hx, hy, 'bite', 1);
+        for (const h of hunters) if (alive(h) && hyp(h.x - hx, h.y - hy) < 52 + h.r) hitHunter(h, 30, 220, false);
+        for (const c of critters) if (c.alive && hyp(c.x - hx, c.y - hy) < 55) eatCritter(c);
+      }
+      if (a.t > .42) m.act = null;
+    } else if (a.type === 'tail') {
+      if (a.t < .22) { m.spin = 0; }
+      else if (a.t < .58) {
+        if (!a.sw) { a.sw = true; SFX.whoosh(); }
+        m.spin = (a.t - .22) / .36 * TAU;
+        const R = m.r + 95;
+        for (const h of hunters) if (alive(h) && hyp(h.x - m.x, h.y - m.y) < R + h.r) hitHunter(h, 22, 420, true);
+        breakTraps(m.x, m.y, R);
+      } else m.spin = 0;
+      if (a.t > .8) { m.act = null; m.spin = 0; }
+    } else if (a.type === 'charge') {
+      if (a.t < .38) {
+        if (mv.m > 0) m.ang = turnTo(m.ang, Math.atan2(mv.y, mv.x), 9 * dt);
+        else { const tgt = aimTarget(500, .8); if (tgt) m.ang = turnTo(m.ang, Math.atan2(tgt.y - m.y, tgt.x - m.x), 6 * dt); }
+        if (Math.random() < .5) addPart(m.x - Math.cos(m.ang) * m.r, m.y - Math.sin(m.ang) * m.r, 'dust', 1);
+      } else if (a.t < 1.3) {
+        if (!a.sw) { a.sw = true; SFX.whoosh(); shake = Math.max(shake, 4); }
+        if (mv.m > 0) m.ang = turnTo(m.ang, Math.atan2(mv.y, mv.x), 2.2 * dt);
+        tx = Math.cos(m.ang) * 640; ty = Math.sin(m.ang) * 640;
+        m.vx = tx; m.vy = ty;
+        if (Math.random() < .8) addPart(m.x, m.y, 'dust', 1);
+        for (const h of hunters) if (alive(h) && hyp(h.x - m.x, h.y - m.y) < m.r + 26 + h.r) hitHunter(h, 44, 520, true);
+        breakTraps(m.x, m.y, m.r + 30);
+        for (const c of critters) if (c.alive && hyp(c.x - m.x, c.y - m.y) < m.r + 20) eatCritter(c);
+      } else { tx = 0; ty = 0; }
+      if (a.t > 1.55) m.act = null;
+    } else if (a.type === 'roar') {
+      if (a.t >= .18 && !a.done) { a.done = true; doRoar(false); }
+      if (a.t > .95) m.act = null;
+    }
+  } else if (mv.m > 0) {
+    const ta = Math.atan2(mv.y, mv.x);
+    m.ang = turnTo(m.ang, ta, 7.5 * dt);
+    const f = Math.max(.3, Math.cos(angDiff(m.ang, ta)));
+    tx = mv.x * spd * mv.m * f; ty = mv.y * spd * mv.m * f;
+  }
+  const charging = a && a.type === 'charge' && a.t >= .38 && a.t < 1.3;
+  if (!charging) { const k = Math.min(1, dt * 9); m.vx = lerp(m.vx, tx, k); m.vy = lerp(m.vy, ty, k); }
+  m.x += m.vx * dt; m.y += m.vy * dt;
+  const hit = pushOut(m, m.r);
+  if (hit && charging) {
+    m.act = null; m.vx = -m.vx * .25; m.vy = -m.vy * .25; m.stun = 1.3; m.dizzy = 1.3; shake = 18; SFX.thud();
+    floatText(m.x, m.y - 70, 'ゴツン！', '#ffd25a', true); addPart(m.x + Math.cos(m.ang) * m.r, m.y + Math.sin(m.ang) * m.r, 'rock', 12);
+    const h = randAlive(); if (h) say(h, pick(LINES.dizzy));
+  }
+  m.dizzy = Math.max(0, m.dizzy - dt);
+  m.walk += hyp(m.vx, m.vy) * dt * .045;
+  // traps
+  for (const t of traps) {
+    if (t.arm > 0 || m.trapped > 0 || charging) continue;
+    if (hyp(t.x - m.x, t.y - m.y) < m.r * .7 + 14) {
+      t.dead = true; m.trapped = 3.6; m.act = null; m.vx = m.vy = 0; SFX.trap(); shake = 8;
+      banner('罠にかかった！', touchUI ? 'ボタン連打でぬけだせ！' : 'キー連打でぬけだせ！');
+      const h = randAlive(); if (h) say(h, pick(LINES.trapped), true);
+    }
+  }
+  traps = traps.filter(t => !t.dead);
+  // tail chain
+  const bx = m.x - Math.cos(m.ang) * m.r * .95, by = m.y - Math.sin(m.ang) * m.r * .95;
+  if (m.spin) {
+    const sa = m.ang + Math.PI + m.spin;
+    m.tail.forEach((p, i) => { const d = (i + 1) * 15 + m.r * .9; p.x = m.x + Math.cos(sa - i * .07) * d; p.y = m.y + Math.sin(sa - i * .07) * d; });
+  } else {
+    let px = bx, py = by;
+    m.tail.forEach((p, i) => {
+      const dx = p.x - px, dy = p.y - py, d = hyp(dx, dy) || 1, L = 15;
+      p.x = px + dx / d * L; p.y = py + dy / d * L;
+      p.x += Math.sin(m.walk * 1.2 - i * .6) * .6 * (i / 9);
+      px = p.x; py = p.y;
+    });
+  }
+}
+function aimTarget(range, cone) {
+  let best = null, bd = 1e9;
+  for (const h of hunters) {
+    if (!alive(h)) continue;
+    const d = hyp(h.x - M.x, h.y - M.y);
+    if (d > range) continue;
+    const ad = Math.abs(angDiff(M.ang, Math.atan2(h.y - M.y, h.x - M.x)));
+    if (ad > cone) continue;
+    const s = d + ad * 120; if (s < bd) { bd = s; best = h; }
+  }
+  if (!best) for (const c of critters) { if (c.alive && hyp(c.x - M.x, c.y - M.y) < range && Math.abs(angDiff(M.ang, Math.atan2(c.y - M.y, c.x - M.x))) < cone) return c; }
+  return best;
+}
+function eatCritter(c) {
+  c.alive = false; c.resp = 18; const heal = 180;
+  M.hp = Math.min(M.maxHp, M.hp + heal); stats.eaten++;
+  M.st = Math.min(100, M.st + 30);
+  floatText(c.x, c.y - 20, 'もぐもぐ +' + heal, '#9be36a', true); SFX.eat();
+  addPart(c.x, c.y, 'fluff', 10);
+}
+function breakTraps(x, y, R) {
+  for (const t of traps) if (!t.dead && hyp(t.x - x, t.y - y) < R) { t.dead = true; floatText(t.x, t.y - 20, '罠をこわした', '#9be36a'); addPart(t.x, t.y, 'rock', 6); SFX.trap(); }
+}
+
+/* ---------- hunters ---------- */
+const alive = h => !['cart', 'away'].includes(h.st);
+function randAlive() { const a = hunters.filter(alive); return a.length ? pick(a) : null; }
+function setSt(h, s, t = 0) { h.st = s; h.t = t; }
+function say(h, text, force) {
+  if (!force && h.sayCd > 0) return;
+  h.say = text; h.sayT = 1.8; h.sayCd = 3.5;
+}
+function updHunter(h, dt) {
+  h.sayT -= dt; h.sayCd -= dt; h.hitT = Math.max(0, h.hitT - dt);
+  if (h.st === 'away') { h.t -= dt; if (h.t <= 0) { Object.assign(h, { x: CAMP.x, y: CAMP.y + rnd(-60, 60), hp: h.maxHp, pot: 1, st: 'move', cd: 2, fade: 1 }); floatText(h.x, h.y - 30, '復帰！', h.T.color); } return; }
+  if (h.st === 'cart') { h.t -= dt; h.fade = clamp(h.t / 1.6, 0, 1); if (h.t <= 0) { h.st = 'away'; h.t = 9; } return; }
+  h.iv -= dt; h.cd -= dt; h.special -= dt; h.special2 -= dt;
+  h.x += h.kx * dt; h.y += h.ky * dt; const kd = Math.exp(-7 * dt); h.kx *= kd; h.ky *= kd;
+  const dx = M.x - h.x, dy = M.y - h.y, d = hyp(dx, dy), toM = Math.atan2(dy, dx);
+  const wet = inPond(h.x, h.y) ? .6 : 1;
+  const spd = h.T.spd * wet;
+  let mx = 0, my = 0;
+  if (h.dodgeIn >= 0) {
+    h.dodgeIn -= dt;
+    if (h.dodgeIn < 0 && ['move', 'rec'].includes(h.st)) { setSt(h, 'roll', .38); h.iv = .4; h.rollA = toM + Math.PI + rnd(-1, 1); }
+  }
+  switch (h.st) {
+    case 'stun': case 'flinch': case 'down':
+      h.t -= dt; if (h.t <= 0) setSt(h, 'move'); break;
+    case 'roll':
+      h.t -= dt; mx = Math.cos(h.rollA) * 360; my = Math.sin(h.rollA) * 360; if (h.t <= 0) setSt(h, 'move'); break;
+    case 'flee':
+      h.t -= dt; mx = -dx / d * spd * 1.15; my = -dy / d * spd * 1.15; h.ang = toM + Math.PI;
+      if (h.t <= 0) { setSt(h, 'drink', 1.7); say(h, pick(LINES.drink), true); }
+      break;
+    case 'drink':
+      h.t -= dt; h.ang = toM;
+      if (h.t <= 0) { h.hp = Math.min(h.maxHp, h.hp + h.maxHp * .5); floatText(h.x, h.y - 30, '回復', '#9be36a'); addPart(h.x, h.y, 'heal', 6); setSt(h, 'move'); }
+      break;
+    case 'move': {
+      h.ang = toM;
+      if (h.hp < h.maxHp * .32 && h.pot > 0 && d < 520) { h.pot--; setSt(h, 'flee', 1.3); say(h, pick(LINES.flee), true); break; }
+      // horn song
+      if (h.type === 'horn' && h.special <= 0 && hunters.some(o => alive(o) && o.hp < o.maxHp * .85)) { startAtk(h, 'song', 1.4); break; }
+      if (h.type === 'trap' && h.special <= 0 && d < 460 && traps.length < 2) { startAtk(h, 'trap', .7); break; }
+      if (h.type === 'trap' && h.special2 <= 0 && d < 380 && d > 120) { startAtk(h, 'flash', .75); say(h, pick(LINES.flash), true); break; }
+      const want = h.type === 'bow' ? h.T.dist : h.type === 'trap' ? h.T.dist : M.r + h.T.dist * .55;
+      // slot position (melee prefer sides/back)
+      let sa = h.type === 'bow' || h.type === 'trap' ? toM + Math.PI + Math.sin(elapsed * .3 + h.idx) * .9 : M.ang + Math.PI + h.slot * .9 - .9;
+      if (h.type !== 'bow' && h.type !== 'trap') { sa = M.ang + Math.PI + Math.sin(h.slot) * 1.6; }
+      let px = M.x + Math.cos(sa) * want, py = M.y + Math.sin(sa) * want;
+      // if far, just approach
+      if (d > want + 160) { px = M.x - dx / d * want; py = M.y - dy / d * want; }
+      const ex = px - h.x, ey = py - h.y, ed = hyp(ex, ey);
+      if (ed > 10) { const f = Math.min(1, ed / 60); mx = ex / ed * spd * f; my = ey / ed * spd * f; }
+      // too close & ranged → back off
+      if ((h.type === 'bow' || h.type === 'trap') && d < want * .6) { mx = -dx / d * spd; my = -dy / d * spd; }
+      // keep out of monster front when melee & monster charging windup
+      const reach = M.r + (h.type === 'bow' ? 520 : h.type === 'trap' ? 300 : h.T.dist + 10);
+      if (h.cd <= 0 && d < reach && M.hp > 0) {
+        const t = h.type;
+        if (t === 'great') startAtk(h, 'slam', 1.05);
+        else if (t === 'dual') startAtk(h, 'flurry', .42);
+        else if (t === 'bow') startAtk(h, 'shot', .85);
+        else if (t === 'horn') startAtk(h, 'bonk', .65);
+        else startAtk(h, 'stab', .5);
+      }
+      break;
+    }
+    case 'wind': {
+      h.t -= dt; const k = h.atk;
+      if (k.kind === 'shot' && h.t > .25) { h.ang = turnTo(h.ang, toM, 3 * dt); k.ang = h.ang; }
+      if (k.kind === 'flurry' || k.kind === 'stab' || k.kind === 'bonk') { h.ang = turnTo(h.ang, toM, 4 * dt); k.ang = h.ang; }
+      if (k.kind === 'slam') { k.px = h.x + Math.cos(k.ang) * 62; k.py = h.y + Math.sin(k.ang) * 62; }
+      if (h.t <= 0) resolveAtk(h);
+      break;
+    }
+    case 'multi': {
+      h.t -= dt; const k = h.atk;
+      mx = Math.cos(k.ang) * 70; my = Math.sin(k.ang) * 70;
+      if (h.t <= 0) {
+        h.t = .14; k.n--;
+        const px = h.x + Math.cos(k.ang) * 32, py = h.y + Math.sin(k.ang) * 32;
+        if (hyp(px - M.x, py - M.y) < M.r + 34) monsterHit(9, h.x, h.y);
+        addPart(px, py, 'slash', 1);
+        if (k.n <= 0) { h.atk = null; setSt(h, 'rec', .5); h.cd = rnd(1.2, 2) * Q.think; }
+      }
+      break;
+    }
+    case 'rec':
+      h.t -= dt; if (h.t <= 0) setSt(h, 'move'); break;
+  }
+  h.x += mx * dt; h.y += my * dt;
+  h.walk += hyp(mx, my) * dt * .08;
+  // separation
+  for (const o of hunters) {
+    if (o === h || !alive(o)) continue;
+    const sx = h.x - o.x, sy = h.y - o.y, sd = hyp(sx, sy);
+    if (sd < 36 && sd > .01) { const p = (36 - sd) * .5; h.x += sx / sd * p; h.y += sy / sd * p; }
+  }
+  // monster body
+  const md = hyp(h.x - M.x, h.y - M.y), mm = M.r + h.r - 4;
+  if (md < mm && md > .01) { h.x = M.x + (h.x - M.x) / md * mm; h.y = M.y + (h.y - M.y) / md * mm; }
+  pushOut(h, h.r);
+}
+function startAtk(h, kind, t) {
+  const a = Math.atan2(M.y - h.y, M.x - h.x);
+  h.atk = { kind, ang: a, dur: t, px: h.x + Math.cos(a) * 62, py: h.y + Math.sin(a) * 62 };
+  if (kind === 'trap') { const lead = .9; h.atk.px = clamp(M.x + M.vx * lead + Math.cos(M.ang) * 70, 80, W - 80); h.atk.py = clamp(M.y + M.vy * lead + Math.sin(M.ang) * 70, 80, H - 80); }
+  setSt(h, 'wind', t); h.ang = a;
+  if (kind === 'slam' || kind === 'flash') SFX.warn();
+}
+function resolveAtk(h) {
+  const k = h.atk, A = Q.atk;
+  switch (k.kind) {
+    case 'slam': {
+      addPart(k.px, k.py, 'crack', 1); shake = Math.max(shake, 6); SFX.thud();
+      if (hyp(k.px - M.x, k.py - M.y) < M.r + 58) monsterHit(58, h.x, h.y);
+      h.atk = null; setSt(h, 'rec', .9); h.cd = rnd(1.6, 2.6) * Q.think; return;
+    }
+    case 'flurry':
+      setSt(h, 'multi', 0); k.n = 3; return;
+    case 'shot':
+      arrows.push({ x: h.x + Math.cos(k.ang) * 18, y: h.y + Math.sin(k.ang) * 18, vx: Math.cos(k.ang) * 760, vy: Math.sin(k.ang) * 760, life: .85, dmg: 17 });
+      SFX.arrow(); h.atk = null; setSt(h, 'rec', .35); h.cd = rnd(1.1, 1.9) * Q.think; return;
+    case 'bonk':
+      addPart(k.px, k.py, 'slash', 1);
+      if (hyp(k.px - M.x, k.py - M.y) < M.r + 38) monsterHit(16, h.x, h.y);
+      h.atk = null; setSt(h, 'rec', .5); h.cd = rnd(1.3, 2.2) * Q.think; return;
+    case 'stab':
+      addPart(k.px, k.py, 'slash', 1);
+      if (hyp(k.px - M.x, k.py - M.y) < M.r + 34) monsterHit(13, h.x, h.y);
+      h.atk = null; setSt(h, 'rec', .4); h.cd = rnd(1.4, 2.2) * Q.think; return;
+    case 'song': {
+      SFX.heal(); say(h, pick(LINES.song), true);
+      for (const o of hunters) if (alive(o) && hyp(o.x - h.x, o.y - h.y) < 320) { o.hp = Math.min(o.maxHp, o.hp + o.maxHp * .28); addPart(o.x, o.y, 'note', 4); floatText(o.x, o.y - 30, '回復', '#c9b8ff'); }
+      h.atk = null; setSt(h, 'rec', .4); h.special = rnd(9, 12) * Q.think; return;
+    }
+    case 'trap':
+      traps.push({ x: k.px, y: k.py, arm: 1.1, life: 22 }); say(h, pick(LINES.trapSet));
+      h.atk = null; setSt(h, 'rec', .4); h.special = rnd(11, 15) * Q.think; return;
+    case 'flash': {
+      SFX.flash();
+      const toH = Math.atan2(h.y - M.y, h.x - M.x);
+      const looking = Math.abs(angDiff(M.ang, toH)) < 1.5;
+      addPart(lerp(h.x, M.x, .6), lerp(h.y, M.y, .6), 'flash', 1);
+      if (looking && !M.sleep) {
+        M.flashed = 2.2; M.act = null; flashFx = 1; say(h, pick(LINES.flashOk), true);
+        floatText(M.x, M.y - 70, 'まぶしい！', '#fff', true);
+      } else { say(h, pick(LINES.flashNg), true); flashFx = .25; }
+      h.atk = null; setSt(h, 'rec', .5); h.special2 = rnd(16, 22) * Q.think; return;
+    }
+  }
+}
+function updCritters(dt) {
+  for (const c of critters) {
+    if (!c.alive) { c.resp -= dt; if (c.resp <= 0) Object.assign(c, newCritter()); continue; }
+    const d = hyp(c.x - M.x, c.y - M.y);
+    let sp = 40;
+    if (d < 260) { c.ang = turnTo(c.ang, Math.atan2(c.y - M.y, c.x - M.x), 4 * dt); sp = 150; c.panic = .5; }
+    else { c.t -= dt; if (c.t <= 0) { c.t = rnd(1, 3); c.ang += rnd(-1.5, 1.5); } if (Math.random() < .3 * dt) sp = 0; }
+    c.panic -= dt;
+    c.x += Math.cos(c.ang) * sp * dt; c.y += Math.sin(c.ang) * sp * dt; c.walk += sp * dt * .1;
+    if (pushOut(c, 14)) c.ang += rnd(1, 2.5);
+  }
+}
+
+/* ---------- fx ---------- */
+function addPart(x, y, k, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, TAU), s = { spark: rnd(80, 260), dust: rnd(10, 50), smoke: rnd(20, 90), leaf: rnd(60, 160), rock: rnd(80, 240), fluff: rnd(40, 140), heal: rnd(10, 30), note: rnd(20, 50) }[k] || 0;
+    const life = { spark: .3, dust: .7, smoke: 1.2, ring: .6, bite: .25, slash: .2, crack: .8, z: 1.6, leaf: .7, rock: .6, fluff: .8, heal: .9, note: 1.1, flash: .4 }[k];
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - (k === 'heal' || k === 'note' || k === 'z' ? 40 : 0), k, t: 0, life, r: rnd(.6, 1.4), ang: M ? M.ang : 0 });
+  }
+  if (parts.length > 400) parts.splice(0, parts.length - 400);
+}
+function floatText(x, y, s, c, big) { texts.push({ x, y, s: String(s), c, big, t: 0 }); }
+function updFx(dt) {
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; const f = p.k === 'spark' || p.k === 'rock' ? 4 : 1.5; p.vx *= Math.exp(-f * dt); p.vy *= Math.exp(-f * dt); }
+  parts = parts.filter(p => p.t < p.life);
+  for (const t of texts) { t.t += dt; t.y -= 30 * dt; }
+  texts = texts.filter(t => t.t < 1.1);
+  for (const a of arrows) {
+    a.x += a.vx * dt; a.y += a.vy * dt; a.life -= dt;
+    if (hyp(a.x - M.x, a.y - M.y) < M.r + 4) { a.life = 0; monsterHit(a.dmg, a.x - a.vx * .05, a.y - a.vy * .05); }
+    for (const o of obs) if (hyp(a.x - o.x, a.y - o.y) < o.r) a.life = 0;
+  }
+  arrows = arrows.filter(a => a.life > 0);
+  for (const t of traps) { t.arm -= dt; t.life -= dt; if (t.life <= 0) t.dead = true; }
+  traps = traps.filter(t => !t.dead);
+  shake = Math.max(0, shake - dt * 40); flashFx = Math.max(0, flashFx - dt * .55);
+}
+
+/* ---------- loop ---------- */
+function update(dt) {
+  if (slow > 0) { slow -= dt; dt *= .25; }
+  elapsed += dt;
+  if (!endT) {
+    time -= dt;
+    if (time <= 0) { time = 0; endGame(true, true); }
+  }
+  updMonster(dt);
+  for (const h of hunters) updHunter(h, dt);
+  updCritters(dt);
+  updFx(dt);
+  cam.x = lerp(cam.x, M.x + M.vx * .25, Math.min(1, dt * 5)); cam.y = lerp(cam.y, M.y + M.vy * .25, Math.min(1, dt * 5));
+  if (endT) { endT -= dt; if (endT <= 0) showResult(); }
+  updHud(dt);
+}
+function endGame(win, timeout) {
+  if (endT) return;
+  endWin = win; endT = 2; stats.timeout = !!timeout;
+  if (win) {
+    SFX.win();
+    banner(timeout ? '時間切れ！狩人は帰っていった' : '狩人たちは逃げ帰った！', '縄張りを守った！');
+    for (const h of hunters) if (alive(h)) { setSt(h, 'flee', 99); h.atk = null; }
+  } else {
+    SFX.lose(); banner('ゴウガは力つきた…', ''); M.act = null;
+  }
+}
+function showResult() {
+  mode = 'result';
+  const hpF = M.hp / M.maxHp;
+  let s = 0;
+  if (endWin) { s = 1; if (carts >= 3) s++; if (hpF >= .5) s++; }
+  const prev = stars[qi] || 0;
+  if (s > prev) { stars[qi] = s; ls.set('nushi-stars', JSON.stringify(stars)); }
+  $('rSub').textContent = endWin ? 'QUEST CLEAR' : 'QUEST FAILED';
+  $('rBig').textContent = endWin ? '縄張りを守った！' : '討伐されてしまった…';
+  $('rBig').className = 'big' + (endWin ? '' : ' lose');
+  $('rStars').innerHTML = [0, 1, 2].map(i => `<i class="${i < s ? 'on' : ''}">★</i>`).join('');
+  const used = Q.time - Math.ceil(time);
+  $('rStat').innerHTML = `<span>撤退させた回数</span><b>${carts} / 3</b><span>残り体力</span><b>${Math.round(hpF * 100)}%</b><span>あたえたダメージ</span><b>${stats.dealt}</b><span>うけたダメージ</span><b>${stats.taken}</b><span>食べた草食獣</span><b>${stats.eaten}</b><span>経過時間</span><b>${Math.floor(used / 60)}:${String(used % 60).padStart(2, '0')}</b>`;
+  const tips = endWin
+    ? (s === 3 ? '完ぺきなヌシっぷり！' : carts < 3 ? '★3つには、3回撤退させて、体力を半分以上残そう。' : '体力を半分以上残すと★がもうひとつ。巣で眠ったり、草食獣を食べて回復しよう。')
+    : pick(['赤い印が出たら、その場所から離れよう。', 'スタミナが切れると動きが遅くなる。攻撃は落ち着いて。', '右上の巣でじっとすると眠って回復できる。', '笛吹きや弓使いを先にねらうと楽になる。', '咆哮で動きを止めてから、しっぽでまとめて吹っ飛ばそう。']);
+  $('rCm').textContent = tips;
+  const hasNext = qi + 1 < QUESTS.length && (stars[qi] || 0) > 0;
+  $('rNext').textContent = endWin ? (hasNext ? 'つぎのクエストへ' : 'もう一度') : 'リトライ';
+  $('rNext').onclick = () => endWin && hasNext ? openBrief(qi + 1) : startQuest(qi);
+  $('hud').hidden = true; $('pad').hidden = true; $('keys').hidden = true;
+  show('result');
+}
+
+/* ---------- draw ---------- */
+function draw() {
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#1d2a14'; g.fillRect(0, 0, sw, sh);
+  if (!M) { drawTitleBg(); return; }
+  const z = zoom;
+  const vw = sw / z, vh = sh / z;
+  let cx = clamp(cam.x, vw / 2 - 120, W - vw / 2 + 120), cy = clamp(cam.y, vh / 2 - 120, H - vh / 2 + 120);
+  if (vw > W + 240) cx = W / 2; if (vh > H + 240) cy = H / 2;
+  const sx = shake ? rnd(-shake, shake) * .5 : 0, sy = shake ? rnd(-shake, shake) * .5 : 0;
+  g.setTransform(dpr * z, 0, 0, dpr * z, dpr * (sw / 2 - (cx + sx) * z), dpr * (sh / 2 - (cy + sy) * z));
+  const view = { l: cx - vw / 2 - 80, r: cx + vw / 2 + 80, t: cy - vh / 2 - 80, b: cy + vh / 2 + 80 };
+  const vis = (x, y, m = 0) => x > view.l - m && x < view.r + m && y > view.t - m && y < view.b + m;
+  drawGround(view, vis);
+  // traps
+  for (const t of traps) {
+    if (!vis(t.x, t.y)) continue;
+    g.save(); g.translate(t.x, t.y);
+    const armed = t.arm <= 0, blink = !armed && Math.floor(elapsed * 8) % 2;
+    g.globalAlpha = blink ? .4 : .95;
+    g.fillStyle = 'rgba(60,40,20,.55)'; g.beginPath(); g.ellipse(0, 0, 26, 18, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#d8c070'; g.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3; g.beginPath(); g.moveTo(Math.cos(a) * 8, Math.sin(a) * 6); g.lineTo(Math.cos(a) * 24, Math.sin(a) * 16); g.stroke(); }
+    g.fillStyle = armed ? '#ffcf3a' : '#aaa'; g.beginPath(); g.arc(0, 0, 6, 0, TAU); g.fill();
+    if (armed) { g.strokeStyle = 'rgba(255,90,74,.55)'; g.setLineDash([5, 5]); g.beginPath(); g.ellipse(0, 0, 34, 24, 0, 0, TAU); g.stroke(); g.setLineDash([]); }
+    g.restore();
+  }
+  // telegraphs
+  for (const h of hunters) {
+    if (h.st !== 'wind' || !h.atk) continue;
+    const k = h.atk, p = 1 - h.t / k.dur;
+    g.save();
+    if (k.kind === 'slam') {
+      g.fillStyle = 'rgba(255,60,40,.18)'; g.strokeStyle = 'rgba(255,70,50,.85)'; g.lineWidth = 3;
+      g.beginPath(); g.arc(k.px, k.py, 62, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,60,40,.38)'; g.beginPath(); g.arc(k.px, k.py, 62 * p, 0, TAU); g.fill();
+    } else if (k.kind === 'shot') {
+      g.strokeStyle = `rgba(255,70,50,${.25 + p * .6})`; g.lineWidth = 2 + p * 4; g.setLineDash([12, 8]);
+      g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(h.x + Math.cos(k.ang) * 560, h.y + Math.sin(k.ang) * 560); g.stroke();
+    } else if (k.kind === 'flurry' || k.kind === 'stab' || k.kind === 'bonk') {
+      g.fillStyle = `rgba(255,70,50,${.15 + p * .3})`;
+      g.beginPath(); g.moveTo(h.x, h.y); g.arc(h.x, h.y, 75, k.ang - .7, k.ang + .7); g.closePath(); g.fill();
+    } else if (k.kind === 'trap') {
+      g.strokeStyle = 'rgba(255,210,90,.8)'; g.lineWidth = 2; g.setLineDash([4, 6]);
+      g.beginPath(); g.moveTo(h.x, h.y); g.lineTo(k.px, k.py); g.stroke();
+      g.beginPath(); g.arc(k.px, k.py, 20, 0, TAU); g.stroke();
+    } else if (k.kind === 'flash') {
+      g.fillStyle = `rgba(255,255,200,${.3 + .5 * Math.abs(Math.sin(elapsed * 20))})`;
+      g.beginPath(); g.arc(h.x + 10, h.y - 34, 9 + p * 6, 0, TAU); g.fill();
+    } else if (k.kind === 'song') {
+      g.strokeStyle = `rgba(201,184,255,${.6 - p * .4})`; g.lineWidth = 3;
+      g.beginPath(); g.arc(h.x, h.y, 320 * p, 0, TAU); g.stroke();
+    }
+    g.restore();
+  }
+  // entities sorted
+  const ents = [];
+  for (const c of critters) if (c.alive && vis(c.x, c.y)) ents.push({ y: c.y, f: () => drawCritter(c) });
+  for (const h of hunters) if (h.st !== 'away' && vis(h.x, h.y)) ents.push({ y: h.y, f: () => drawHunter(h) });
+  ents.push({ y: M.y, f: drawMonster });
+  for (const o of obs) if (vis(o.x, o.y, o.r)) ents.push({ y: o.y + (o.type === 'tree' ? 10 : 0), f: () => drawObs(o) });
+  ents.sort((a, b) => a.y - b.y);
+  for (const e of ents) e.f();
+  // arrows
+  g.strokeStyle = '#f4e6c0'; g.lineWidth = 2.5;
+  for (const a of arrows) { const l = .03; g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(a.x - a.vx * l, a.y - a.vy * l); g.stroke(); }
+  drawParts();
+  // bubbles & texts
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const h of hunters) {
+    if (h.sayT > 0 && h.st !== 'away') {
+      g.globalAlpha = clamp(h.sayT * 3, 0, 1) * (h.st === 'cart' ? h.fade : 1);
+      g.font = '800 14px sans-serif';
+      const w = g.measureText(h.say).width + 16, bx = h.x, by = h.y - 58;
+      g.fillStyle = 'rgba(255,255,255,.95)'; roundRect(bx - w / 2, by - 13, w, 26, 10); g.fill();
+      g.beginPath(); g.moveTo(bx - 5, by + 12); g.lineTo(bx, by + 20); g.lineTo(bx + 5, by + 12); g.fill();
+      g.fillStyle = '#2a1c00'; g.fillText(h.say, bx, by + 1);
+      g.globalAlpha = 1;
+    }
+  }
+  for (const t of texts) {
+    g.globalAlpha = clamp((1.1 - t.t) * 3, 0, 1);
+    const sc = t.t < .12 ? 1 + (.12 - t.t) * 5 : 1;
+    g.font = `900 ${(t.big ? 26 : 18) * sc}px sans-serif`;
+    g.lineWidth = 4; g.strokeStyle = 'rgba(0,0,0,.75)'; g.strokeText(t.s, t.x, t.y); g.fillStyle = t.c; g.fillText(t.s, t.x, t.y);
+  }
+  g.globalAlpha = 1;
+  // screen space
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // offscreen indicators
+  for (const h of hunters) {
+    if (!alive(h)) continue;
+    const hx = (h.x - cx) * z + sw / 2, hy = (h.y - cy) * z + sh / 2;
+    if (hx > 0 && hx < sw && hy > 0 && hy < sh) continue;
+    const a = Math.atan2(hy - sh / 2, hx - sw / 2);
+    const m = 26, ex = clamp(hx, m, sw - m), ey = clamp(hy, m + 60, sh - m);
+    g.save(); g.translate(ex, ey); g.rotate(a);
+    g.fillStyle = h.T.color; g.strokeStyle = '#000'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(14, 0); g.lineTo(-8, -10); g.lineTo(-8, 10); g.closePath(); g.fill(); g.stroke();
+    g.restore();
+    if (h.st === 'wind') { g.fillStyle = '#ff5a4a'; g.font = '900 16px sans-serif'; g.textAlign = 'center'; g.fillText('!', ex, ey - 16); }
+  }
+  // stick
+  const s = input.stick;
+  if (s) {
+    g.globalAlpha = .45; g.fillStyle = '#000'; g.beginPath(); g.arc(s.ox, s.oy, 70, 0, TAU); g.fill();
+    g.globalAlpha = .8; g.fillStyle = '#ffd25a'; const dx = s.x - s.ox, dy = s.y - s.oy, d = Math.min(70, hyp(dx, dy)), a = Math.atan2(dy, dx);
+    g.beginPath(); g.arc(s.ox + Math.cos(a) * d, s.oy + Math.sin(a) * d, 30, 0, TAU); g.fill(); g.globalAlpha = 1;
+  } else if (touchUI && mode === 'play' && elapsed < 6) {
+    g.globalAlpha = .5 * clamp(6 - elapsed, 0, 1); g.fillStyle = '#fff'; g.font = '800 14px sans-serif'; g.textAlign = 'center';
+    g.fillText('左がわをなぞって移動', sw * .25, sh - 60); g.globalAlpha = 1;
+  }
+  // vignette / effects
+  const hpF = M.hp / M.maxHp;
+  if (hpF < .3 || M.raging > 0) {
+    const gr = g.createRadialGradient(sw / 2, sh / 2, Math.min(sw, sh) * .35, sw / 2, sh / 2, Math.max(sw, sh) * .75);
+    const c = M.raging > 0 ? '255,60,20' : '200,0,0';
+    gr.addColorStop(0, `rgba(${c},0)`); gr.addColorStop(1, `rgba(${c},${M.raging > 0 ? .28 : .2 + .15 * Math.sin(elapsed * 6)})`);
+    g.fillStyle = gr; g.fillRect(0, 0, sw, sh);
+  }
+  if (M.sleep) { g.fillStyle = 'rgba(10,20,60,.28)'; g.fillRect(0, 0, sw, sh); }
+  if (flashFx > 0) { g.fillStyle = `rgba(255,255,240,${Math.min(1, flashFx * 1.2)})`; g.fillRect(0, 0, sw, sh); }
+  if (M.trapped > 0) {
+    g.fillStyle = '#fff'; g.font = '900 22px sans-serif'; g.textAlign = 'center';
+    g.globalAlpha = .6 + .4 * Math.sin(elapsed * 14);
+    g.fillText(touchUI ? 'ボタン連打！' : 'キー連打！', sw / 2, sh * .7); g.globalAlpha = 1;
+    g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(sw / 2 - 80, sh * .7 + 16, 160, 10);
+    g.fillStyle = '#9be36a'; g.fillRect(sw / 2 - 80, sh * .7 + 16, 160 * (1 - M.trapped / 3.6), 10);
+  }
+}
+function roundRect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function drawGround(view, vis) {
+  g.fillStyle = '#4f7a34'; g.fillRect(0, 0, W, H);
+  for (const d of decor) if (d.k < 0 && vis(d.x, d.y, d.s)) { g.fillStyle = 'rgba(70,110,45,.55)'; g.beginPath(); g.ellipse(d.x, d.y, d.s, d.s * .6, 0, 0, TAU); g.fill(); }
+  // path from camp
+  g.strokeStyle = 'rgba(160,130,80,.35)'; g.lineWidth = 60; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(0, H / 2); g.bezierCurveTo(400, H / 2 - 60, 700, H / 2 + 80, 1000, H / 2); g.stroke();
+  for (const p of ponds) {
+    if (!vis(p.x, p.y, 220)) continue;
+    g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+    g.fillStyle = '#3c6a2a'; g.beginPath(); g.ellipse(0, 0, p.rx + 10, p.ry + 10, 0, 0, TAU); g.fill();
+    g.fillStyle = '#3d7ea6'; g.beginPath(); g.ellipse(0, 0, p.rx, p.ry, 0, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2;
+    for (let i = 0; i < 3; i++) { const t = (elapsed * .3 + i / 3) % 1; g.globalAlpha = 1 - t; g.beginPath(); g.ellipse(-p.rx * .3 + i * 30, -p.ry * .2 + i * 10, 10 + t * 30, 4 + t * 10, 0, 0, TAU); g.stroke(); }
+    g.globalAlpha = 1; g.restore();
+  }
+  for (const d of decor) {
+    if (d.k < 0 || !vis(d.x, d.y)) continue;
+    g.strokeStyle = d.k < .5 ? '#6a9a44' : '#3f6528'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(d.x - d.s * .4, d.y); g.lineTo(d.x - d.s * .6, d.y - d.s); g.moveTo(d.x, d.y); g.lineTo(d.x, d.y - d.s * 1.2); g.moveTo(d.x + d.s * .4, d.y); g.lineTo(d.x + d.s * .6, d.y - d.s); g.stroke();
+  }
+  for (const f of flowers) if (vis(f.x, f.y)) { g.fillStyle = f.c; g.beginPath(); g.arc(f.x, f.y, 3, 0, TAU); g.fill(); }
+  // nest
+  if (vis(NEST.x, NEST.y, 120)) {
+    g.fillStyle = '#6b4a26'; g.beginPath(); g.ellipse(NEST.x, NEST.y, NEST.r, NEST.r * .75, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#a07a40'; g.lineWidth = 4;
+    for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; g.beginPath(); g.moveTo(NEST.x + Math.cos(a) * NEST.r * .7, NEST.y + Math.sin(a) * NEST.r * .52); g.lineTo(NEST.x + Math.cos(a + .5) * NEST.r * 1.02, NEST.y + Math.sin(a + .5) * NEST.r * .78); g.stroke(); }
+    g.fillStyle = '#8a6a3a'; g.beginPath(); g.ellipse(NEST.x, NEST.y, NEST.r * .6, NEST.r * .42, 0, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = '800 15px sans-serif'; g.textAlign = 'center'; g.fillText('🪺 巣（じっとして回復）', NEST.x, NEST.y + NEST.r + 18);
+  }
+  // camp
+  if (vis(CAMP.x, CAMP.y, 150)) {
+    g.fillStyle = '#c9a26a'; g.beginPath(); g.moveTo(CAMP.x - 50, CAMP.y - 110); g.lineTo(CAMP.x - 10, CAMP.y - 170); g.lineTo(CAMP.x + 30, CAMP.y - 110); g.closePath(); g.fill();
+    g.fillStyle = '#8a6a3a'; g.beginPath(); g.moveTo(CAMP.x - 20, CAMP.y - 110); g.lineTo(CAMP.x - 10, CAMP.y - 140); g.lineTo(CAMP.x, CAMP.y - 110); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '800 14px sans-serif'; g.textAlign = 'center'; g.fillText('狩人の野営地', CAMP.x, CAMP.y - 90);
+  }
+  // forest border
+  g.fillStyle = '#16260e';
+  g.fillRect(-400, -400, W + 800, 400); g.fillRect(-400, H, W + 800, 400); g.fillRect(-400, 0, 400, H); g.fillRect(W, 0, 400, H);
+  g.fillStyle = '#244018';
+  for (let x = 0; x < W; x += 60) { if (x > view.l - 60 && x < view.r + 60) { if (view.t < 60) { g.beginPath(); g.arc(x, 10, 40, 0, TAU); g.fill(); } if (view.b > H - 60) { g.beginPath(); g.arc(x + 30, H - 10, 40, 0, TAU); g.fill(); } } }
+  for (let y = 0; y < H; y += 60) { if (y > view.t - 60 && y < view.b + 60) { if (view.l < 60 && Math.abs(y - H / 2) > 70) { g.beginPath(); g.arc(10, y, 40, 0, TAU); g.fill(); } if (view.r > W - 60) { g.beginPath(); g.arc(W - 10, y + 30, 40, 0, TAU); g.fill(); } } }
+}
+function drawObs(o) {
+  g.save(); g.translate(o.x, o.y);
+  if (o.type === 'rock') {
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(6, 10, o.r, o.r * .7, 0, 0, TAU); g.fill();
+    g.fillStyle = '#7d7a70'; g.beginPath();
+    o.pts.forEach((p, i) => { const a = i / o.pts.length * TAU; const x = Math.cos(a) * o.r * p, y = Math.sin(a) * o.r * p * .85; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.closePath(); g.fill();
+    g.fillStyle = '#9a978c'; g.beginPath(); g.ellipse(-o.r * .2, -o.r * .25, o.r * .55, o.r * .35, -.3, 0, TAU); g.fill();
+    g.fillStyle = '#5f8a3a'; g.beginPath(); g.ellipse(o.r * .25, -o.r * .3, o.r * .25, o.r * .12, .2, 0, TAU); g.fill();
+  } else {
+    g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(8, 14, o.r * 1.2, o.r * .8, 0, 0, TAU); g.fill();
+    g.fillStyle = '#5a3a20'; g.fillRect(-7, -6, 14, 22);
+    const c1 = o.hue < .5 ? '#2f6a2a' : '#3a7a30', c2 = o.hue < .5 ? '#40873a' : '#4f9440';
+    g.fillStyle = c1; g.beginPath(); g.arc(0, -o.r * .6, o.r * 1.15, 0, TAU); g.fill();
+    g.fillStyle = c2; g.beginPath(); g.arc(-o.r * .3, -o.r * .85, o.r * .7, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(-o.r * .45, -o.r * 1.05, o.r * .3, 0, TAU); g.fill();
+  }
+  g.restore();
+}
+function drawCritter(c) {
+  g.save(); g.translate(c.x, c.y);
+  g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(0, 8, 16, 6, 0, 0, TAU); g.fill();
+  const b = Math.abs(Math.sin(c.walk)) * 4;
+  g.translate(0, -b);
+  const f = Math.cos(c.ang) < 0 ? -1 : 1; g.scale(f, 1);
+  g.fillStyle = '#f2ead8'; g.beginPath(); g.ellipse(0, 0, 17, 12, 0, 0, TAU); g.fill();
+  g.beginPath(); g.arc(-8, -4, 8, 0, TAU); g.arc(5, -6, 8, 0, TAU); g.fill();
+  g.fillStyle = '#5a4030'; g.beginPath(); g.ellipse(15, 2, 7, 6, 0, 0, TAU); g.fill();
+  g.fillStyle = '#000'; g.beginPath(); g.arc(17, 0, 1.6, 0, TAU); g.fill();
+  if (c.panic > 0) { g.scale(f, 1); g.fillStyle = '#fff'; g.font = '900 14px sans-serif'; g.textAlign = 'center'; g.fillText('!', 0, -24); }
+  g.restore();
+}
+function drawHunter(h) {
+  const T = h.T;
+  g.save(); g.translate(h.x, h.y);
+  g.globalAlpha = h.st === 'cart' ? h.fade : 1;
+  g.fillStyle = 'rgba(0,0,0,.28)'; g.beginPath(); g.ellipse(0, 10, 15, 6, 0, 0, TAU); g.fill();
+  if (h.st === 'cart') {
+    g.translate(0, -(1 - h.fade) * 30);
+    g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.arc(0, -10, 14, Math.PI, 0); g.lineTo(14, 8); g.lineTo(7, 4); g.lineTo(0, 8); g.lineTo(-7, 4); g.lineTo(-14, 8); g.closePath(); g.fill();
+    g.fillStyle = '#333'; g.beginPath(); g.arc(-5, -10, 2, 0, TAU); g.arc(5, -10, 2, 0, TAU); g.fill();
+    g.restore(); return;
+  }
+  const down = h.st === 'down', roll = h.st === 'roll';
+  const bob = Math.sin(h.walk) * 2;
+  if (down) g.rotate(Math.PI / 2 * (Math.cos(h.ang) > 0 ? -1 : 1));
+  if (roll) g.rotate((1 - h.t / .38) * TAU);
+  const face = Math.cos(h.ang) < 0 ? -1 : 1;
+  // weapon behind/front
+  const wa = h.ang;
+  const drawWeapon = () => {
+    g.save();
+    let swing = 0;
+    if (h.st === 'wind' && h.atk) { const p = 1 - h.t / h.atk.dur; swing = h.atk.kind === 'slam' ? -1.6 * p : h.atk.kind === 'shot' ? 0 : -.6 * p; }
+    if (h.st === 'rec' || h.st === 'multi') swing = h.st === 'multi' ? Math.sin(elapsed * 40) * 1.2 : .9;
+    g.rotate(wa + swing * face);
+    g.lineCap = 'round';
+    if (h.type === 'great') { g.fillStyle = '#d8dce0'; g.fillRect(8, -5, 40, 10); g.fillStyle = '#6a4a2a'; g.fillRect(2, -2, 10, 4); g.fillStyle = '#aab'; g.fillRect(44, -5, 6, 10); }
+    else if (h.type === 'dual') { g.strokeStyle = '#e8eef4'; g.lineWidth = 3; g.beginPath(); g.moveTo(8, -7); g.lineTo(28, -10); g.moveTo(8, 7); g.lineTo(28, 10); g.stroke(); }
+    else if (h.type === 'bow') { g.strokeStyle = '#8a5a2a'; g.lineWidth = 3; g.beginPath(); g.arc(10, 0, 16, -1.2, 1.2); g.stroke(); g.strokeStyle = '#eee'; g.lineWidth = 1;
+      const pull = h.st === 'wind' ? (1 - h.t / h.atk.dur) * 10 : 0; g.beginPath(); g.moveTo(10 + Math.cos(-1.2) * 16, Math.sin(-1.2) * 16); g.lineTo(6 - pull, 0); g.lineTo(10 + Math.cos(1.2) * 16, Math.sin(1.2) * 16); g.stroke();
+      if (h.st === 'wind') { g.strokeStyle = '#f4e6c0'; g.lineWidth = 2; g.beginPath(); g.moveTo(6 - pull, 0); g.lineTo(30, 0); g.stroke(); } }
+    else if (h.type === 'horn') { g.fillStyle = '#c9a0ff'; g.beginPath(); g.moveTo(6, -3); g.lineTo(32, -10); g.lineTo(32, 10); g.lineTo(6, 3); g.closePath(); g.fill(); }
+    else { g.strokeStyle = '#ccc'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(8, 0); g.lineTo(22, 0); g.stroke(); }
+    g.restore();
+  };
+  if (Math.sin(wa) < 0) drawWeapon();
+  g.translate(0, bob * .5);
+  // body
+  g.fillStyle = h.hitT > 0 ? '#fff' : T.color;
+  g.beginPath(); g.ellipse(0, 0, 12, 13, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(-12, 2, 24, 4);
+  // head
+  g.fillStyle = '#f4d2b0'; g.beginPath(); g.arc(0, -16, 9, 0, TAU); g.fill();
+  g.fillStyle = '#7b8290'; g.beginPath(); g.arc(0, -18, 9.5, Math.PI, 0); g.fill();
+  g.fillStyle = T.color; g.fillRect(-2, -29, 4, 6);
+  g.fillStyle = '#222';
+  if (h.st === 'stun') { g.font = '900 9px sans-serif'; g.textAlign = 'center'; g.fillText('× ×', face * 2, -14); }
+  else { g.beginPath(); g.arc(face * 3 - 2, -15, 1.4, 0, TAU); g.arc(face * 3 + 3, -15, 1.4, 0, TAU); g.fill(); }
+  g.translate(0, -bob * .5);
+  if (Math.sin(wa) >= 0) drawWeapon();
+  g.restore();
+  // status
+  if (h.st === 'stun') { g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.textAlign = 'center'; g.fillText('💦', h.x + 14, h.y - 32); }
+  if (h.st === 'drink') { g.fillStyle = '#9be36a'; g.beginPath(); g.arc(h.x + 12, h.y - 20 - Math.sin(elapsed * 10) * 2, 5, 0, TAU); g.fill(); }
+  // hp bar
+  if (h.hp < h.maxHp || h.st === 'wind') {
+    g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(h.x - 18, h.y - 42, 36, 5);
+    g.fillStyle = h.hp / h.maxHp < .32 ? '#ff6a5a' : '#fff'; g.fillRect(h.x - 18, h.y - 42, 36 * h.hp / h.maxHp, 5);
+  }
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.font = '700 10px sans-serif'; g.textAlign = 'center'; g.fillText(T.jp, h.x, h.y + 24);
+}
+function drawMonster() {
+  const m = M, r = m.r;
+  const rage = m.raging > 0, flash = m.hitT > 0;
+  const body = flash ? '#ffffff' : rage ? '#7a5a2e' : '#5d7a3a';
+  const dark = rage ? '#4a2e14' : '#3d5626';
+  const belly = rage ? '#d0905a' : '#c8b47a';
+  const plate = rage ? '#ff7a3a' : '#8a8172';
+  // shadow
+  g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.ellipse(m.x + 6, m.y + 18, r * 1.4, r * .9, 0, 0, TAU); g.fill();
+  // tail
+  for (let i = m.tail.length - 1; i >= 0; i--) {
+    const p = m.tail[i], tr = r * (.42 - i * .03);
+    g.fillStyle = i === m.tail.length - 1 ? '#7d7466' : (flash ? '#fff' : i % 2 ? body : dark);
+    g.beginPath(); g.arc(p.x, p.y, Math.max(7, tr), 0, TAU); g.fill();
+  }
+  // tail club
+  const tc = m.tail[m.tail.length - 1];
+  g.fillStyle = '#8f8676'; g.beginPath(); g.arc(tc.x, tc.y, 16, 0, TAU); g.fill();
+  g.fillStyle = '#b0a690';
+  for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + elapsed * (m.spin ? 0 : .2); g.beginPath(); g.moveTo(tc.x + Math.cos(a) * 12, tc.y + Math.sin(a) * 12); g.lineTo(tc.x + Math.cos(a + .3) * 24, tc.y + Math.sin(a + .3) * 24); g.lineTo(tc.x + Math.cos(a + .6) * 12, tc.y + Math.sin(a + .6) * 12); g.fill(); }
+  g.save(); g.translate(m.x, m.y); g.rotate(m.ang);
+  if (m.trapped > 0 || m.stun > 0) g.translate(Math.sin(elapsed * 50) * 2, 0);
+  // legs
+  const lw = Math.sin(m.walk * 2.2);
+  g.fillStyle = dark;
+  [[.55, .78, 1], [.55, -.78, -1], [-.5, .8, -1], [-.5, -.8, 1]].forEach(([lx, ly, ph]) => {
+    g.beginPath(); g.ellipse(r * lx + lw * ph * 8, r * ly, r * .3, r * .2, 0, 0, TAU); g.fill();
+    g.fillStyle = '#e8e0c8'; for (let k = -1; k <= 1; k++) { g.beginPath(); g.arc(r * lx + lw * ph * 8 + r * .3, r * ly + k * 5, 2.5, 0, TAU); g.fill(); } g.fillStyle = dark;
+  });
+  // body
+  g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, r * 1.15, r * .82, 0, 0, TAU); g.fill();
+  g.fillStyle = belly; g.globalAlpha = .35; g.beginPath(); g.ellipse(r * .1, 0, r * .8, r * .45, 0, 0, TAU); g.fill(); g.globalAlpha = 1;
+  // back plates
+  g.fillStyle = plate;
+  for (let i = 0; i < 5; i++) {
+    const px = r * (.55 - i * .32), s = r * (.26 - Math.abs(i - 1.5) * .03);
+    g.beginPath(); g.moveTo(px + s, 0); g.lineTo(px, -s * .9); g.lineTo(px - s, 0); g.lineTo(px, s * .9); g.closePath(); g.fill();
+  }
+  if (rage) { g.strokeStyle = 'rgba(255,120,40,.6)'; g.lineWidth = 3; g.beginPath(); g.ellipse(0, 0, r * 1.2, r * .87, 0, 0, TAU); g.stroke(); }
+  // head
+  let jaw = 0;
+  if (m.act && m.act.type === 'bite') jaw = m.act.t < .14 ? m.act.t / .14 : Math.max(0, 1 - (m.act.t - .14) / .1);
+  if (m.act && m.act.type === 'roar') jaw = Math.min(1, m.act.t / .15);
+  const hx = r * 1.05 + (m.act && m.act.type === 'bite' && m.act.t > .1 && m.act.t < .25 ? 10 : 0);
+  g.save(); g.translate(hx, 0);
+  // horns
+  g.fillStyle = '#d9cfb4';
+  [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(-r * .1, sd * r * .28); g.quadraticCurveTo(r * .2, sd * r * .75, r * .55, sd * r * .5); g.quadraticCurveTo(r * .2, sd * r * .45, r * .08, sd * r * .15); g.closePath(); g.fill(); });
+  // jaws
+  const ja = jaw * .5;
+  g.fillStyle = flash ? '#fff' : dark;
+  [-1, 1].forEach(sd => { g.save(); g.rotate(sd * ja); g.beginPath(); g.ellipse(r * .32, sd * r * .1, r * .38, r * .2, 0, 0, TAU); g.fill(); g.restore(); });
+  if (jaw > .1) { g.fillStyle = '#8a1c1c'; g.beginPath(); g.ellipse(r * .35, 0, r * .3 * jaw + 2, r * .14 * jaw + 1, 0, 0, TAU); g.fill();
+    g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) { const tx = r * (.15 + i * .12); [-1, 1].forEach(sd => { g.beginPath(); g.moveTo(tx, sd * r * .12 * jaw); g.lineTo(tx + 4, sd * r * .04 * jaw); g.lineTo(tx + 8, sd * r * .12 * jaw); g.fill(); }); } }
+  g.fillStyle = body; g.beginPath(); g.ellipse(0, 0, r * .42, r * .38, 0, 0, TAU); g.fill();
+  // brow ridge
+  g.fillStyle = plate; g.beginPath(); g.ellipse(-r * .05, 0, r * .18, r * .3, 0, 0, TAU); g.fill();
+  // eyes
+  const shut = m.sleep || m.flashed > 0;
+  [-1, 1].forEach(sd => {
+    const ex = r * .18, ey = sd * r * .22;
+    if (shut) { g.strokeStyle = '#1a1a1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(ex - 5, ey); g.lineTo(ex + 5, ey); g.stroke(); return; }
+    if (m.dizzy > 0) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); for (let k = 0; k < 12; k++) { const a = k * .8 + elapsed * 8, rr = k * .5; g.lineTo(ex + Math.cos(a) * rr, ey + Math.sin(a) * rr); } g.stroke(); return; }
+    g.fillStyle = rage ? '#ff3a1a' : '#ffd84a'; g.beginPath(); g.ellipse(ex, ey, 6, 4.5, 0, 0, TAU); g.fill();
+    g.fillStyle = '#111'; g.beginPath(); g.ellipse(ex + 1, ey, 1.6, 3.8, 0, 0, TAU); g.fill();
+  });
+  // nostrils puff when tired
+  if (m.tired && Math.random() < .08) addPart(m.x + Math.cos(m.ang) * (r * 1.7), m.y + Math.sin(m.ang) * (r * 1.7), 'dust', 1);
+  g.restore();
+  // trapped vines
+  if (m.trapped > 0) {
+    g.strokeStyle = '#d8c070'; g.lineWidth = 3;
+    for (let i = 0; i < 6; i++) { g.beginPath(); g.ellipse(0, 0, r * (1.1 - i * .05), r * .8, i * .5, 0, TAU * .7); g.stroke(); }
+    g.fillStyle = '#ffcf3a'; g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.fill();
+  }
+  g.restore();
+  // stun stars
+  if (m.stun > 0 || m.flashed > 0) {
+    for (let i = 0; i < 3; i++) { const a = elapsed * 5 + i / 3 * TAU; g.fillStyle = '#ffe066'; g.font = '16px sans-serif'; g.textAlign = 'center'; g.fillText('★', m.x + Math.cos(m.ang) * r + Math.cos(a) * 26, m.y + Math.sin(m.ang) * r - 20 + Math.sin(a) * 10); }
+  }
+  if (m.raging > 0 && Math.random() < .3) addPart(m.x + rnd(-r, r), m.y + rnd(-r, r), 'spark', 1);
+}
+function drawParts() {
+  for (const p of parts) {
+    const t = p.t / p.life, a = 1 - t;
+    g.globalAlpha = a;
+    switch (p.k) {
+      case 'spark': g.fillStyle = '#fff6c0'; g.beginPath(); g.arc(p.x, p.y, 3 * p.r, 0, TAU); g.fill(); break;
+      case 'dust': g.fillStyle = 'rgba(200,180,140,.6)'; g.beginPath(); g.arc(p.x, p.y, 8 + t * 14, 0, TAU); g.fill(); break;
+      case 'smoke': g.fillStyle = 'rgba(230,230,230,.6)'; g.beginPath(); g.arc(p.x, p.y, 10 + t * 20, 0, TAU); g.fill(); break;
+      case 'leaf': g.fillStyle = '#9be36a'; g.fillRect(p.x, p.y, 5, 3); break;
+      case 'rock': g.fillStyle = '#9a978c'; g.fillRect(p.x - 3, p.y - 3, 6 * p.r, 6 * p.r); break;
+      case 'fluff': g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, 4 * p.r, 0, TAU); g.fill(); break;
+      case 'heal': g.fillStyle = '#9be36a'; g.font = '700 14px sans-serif'; g.fillText('+', p.x, p.y); break;
+      case 'note': g.fillStyle = '#c9b8ff'; g.font = '700 16px sans-serif'; g.fillText('♪', p.x, p.y); break;
+      case 'z': g.fillStyle = '#cfe8ff'; g.font = `800 ${14 + t * 12}px sans-serif`; g.fillText('Z', p.x + Math.sin(t * 6) * 8, p.y); break;
+      case 'ring': g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 6 * a; for (let i = 0; i < 3; i++) { const rr = 40 + t * 360 - i * 50; if (rr > 0) { g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke(); } } break;
+      case 'bite': g.strokeStyle = '#fff'; g.lineWidth = 4; for (const sd of [-1, 1]) { g.beginPath(); g.arc(p.x, p.y + sd * 6, 24, sd > 0 ? Math.PI * 1.15 : Math.PI * .15, sd > 0 ? Math.PI * 1.85 : Math.PI * .85); g.stroke(); } break;
+      case 'slash': g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(p.x, p.y, 20, -1 + t, .5 + t); g.stroke(); break;
+      case 'crack': g.strokeStyle = 'rgba(60,40,20,.8)'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + Math.cos(a) * 50, p.y + Math.sin(a) * 40); g.stroke(); } break;
+      case 'flash': g.fillStyle = '#fffbe0'; g.beginPath(); g.arc(p.x, p.y, 20 + t * 120, 0, TAU); g.fill(); break;
+    }
+  }
+  g.globalAlpha = 1;
+}
+let titleT = 0;
+function drawTitleBg() {
+  titleT += 1 / 60;
+  const gr = g.createLinearGradient(0, 0, 0, sh); gr.addColorStop(0, '#2c4a1c'); gr.addColorStop(1, '#14200c');
+  g.fillStyle = gr; g.fillRect(0, 0, sw, sh);
+  g.fillStyle = 'rgba(255,255,255,.04)';
+  for (let i = 0; i < 30; i++) { const x = (i * 137 + titleT * 10) % (sw + 100) - 50, y = (i * 89) % sh; g.beginPath(); g.arc(x, y, 30 + (i % 5) * 12, 0, TAU); g.fill(); }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (mode === 'play') update(dt);
+  try { draw(); } catch (e) { console.error(e); }
+  requestAnimationFrame(frame);
+}
+buildTitle(); show('title');
+requestAnimationFrame(frame);
+window.__nushi = { startQuest, get M() { return M; }, get hunters() { return hunters; }, act, get mode() { return mode; }, get time() { return time; }, get carts() { return carts; } };
+})();
+</script>
+</body>
+</html>
