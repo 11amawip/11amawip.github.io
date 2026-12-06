@@ -92,8 +92,8 @@ function resize() {
   W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR;
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  F = Math.min(W * 0.85, H * 0.55);
-  HOR = H * 0.3;
+  F = Math.min(W * 1.0, H * 0.62);
+  HOR = H * 0.36;
 }
 addEventListener('resize', resize); resize();
 
@@ -505,7 +505,7 @@ function update(dt) {
 }
 
 // ===== 描画（前衛の目線：ネット越しに相手を見る）=====
-let CAM = { x: 0, y: 2.9, z: 1.75 };
+let CAM = { x: 0, y: 2.3, z: 1.7 };
 function proj(x, y, z) {
   const d = CAM.y - y;
   if (d < 0.35) return null;
@@ -611,7 +611,7 @@ function drawShuttle(far) {
   }
 }
 
-function hitPoint() { return proj(G.me.x, PLAYER_Y - 0.3, 1.15); }
+function hitPoint() { const p = proj(G.me.x, PLAYER_Y - 0.3, 1.15); if (p) p.x = clamp(p.x, W * 0.28, W * 0.72); return p; }
 
 function drawDriveRing() {
   const sh = G.sh;
