@@ -328,3 +328,19 @@ a { color: inherit; }
 .doc p, .doc li { color: #F2F7FE; font-weight: 500; }
 .doc .date { color: var(--muted); font-size: 14px; }
 .doc a { color: var(--sky); }
+
+/* ---------- 遊び方・攻略ページ ---------- */
+.doc .lead { font-size: 17px; font-weight: 700; }
+.doc h3 { font-size: 17px; font-weight: 900; margin: 24px 0 6px; }
+.doc table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 15px; }
+.doc th, .doc td { border-bottom: 1px solid rgba(255,255,255,.2); padding: 8px 6px; text-align: left; vertical-align: top; }
+.doc th { color: var(--yellow); font-weight: 800; white-space: nowrap; }
+.doc .shot { border-radius: 16px; margin: 16px 0; }
+.doc .playbtn {
+  display: inline-block; margin: 8px 0; background: var(--yellow); color: var(--navy);
+  font-weight: 900; text-decoration: none; padding: 12px 22px; border-radius: 14px; box-shadow: 0 6px 0 #C99A00;
+}
+.doc .tablewrap { overflow-x: auto; }
+.pcard__guide { display: inline-block; margin-top: 10px; color: var(--sky); font-weight: 700; font-size: 14px; }
+.play__guides { text-align: center; margin: 28px 0 0; font-weight: 700; }
+.play__guides a { color: var(--yellow); }
