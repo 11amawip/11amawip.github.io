@@ -311,6 +311,7 @@ a { color: inherit; }
 .pcard--settai { --accent: #9BE15D; }
 .pcard--anko   { --accent: #7FF3FF; }
 .pcard--hanko  { --accent: #FFE97A; }
+.pcard--gate   { --accent: #3ED6B5; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
 .cta-row .cta { margin-top: 0; }
 .cta--play { background: var(--yellow); }
