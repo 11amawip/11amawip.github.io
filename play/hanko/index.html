@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>決裁はんこラッシュ — ブラウザで遊べる書類さばきゲーム｜開発中のりゃまさん</title>
+<meta name="description" content="きみは今日から決裁担当。流れてくる書類をルールどおりに「承認」か「差し戻し」に仕分ける、ブラウザで遊べる無料の判断ゲーム。">
+<meta name="theme-color" content="#f3ead8">
+<link rel="icon" href="../../img/avatar.png">
+<link rel="canonical" href="https://11amawip.github.io/play/hanko/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://11amawip.github.io/play/hanko/">
+<meta property="og:title" content="決裁はんこラッシュ — ブラウザで遊べる書類さばきゲーム">
+<meta property="og:description" content="承認か、差し戻しか。60秒で書類をさばけ！">
+<meta property="og:image" content="https://11amawip.github.io/img/play-hanko.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@11amawip">
+<style>
+  :root { --paper:#fffdf6; --desk:#c99a63; --deskd:#9b6f3e; --ink:#2b2118; --red:#d8342c; --blue:#2c63c9; --note:#ffe97a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; overflow:hidden; background:var(--deskd); color:var(--ink);
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    user-select:none; -webkit-user-select:none; touch-action:none; }
+  button { font-family:inherit; cursor:pointer; }
+  #wrap { position:relative; height:100%; max-width:520px; margin:0 auto; overflow:hidden;
+    background: repeating-linear-gradient(90deg, rgba(0,0,0,.04) 0 2px, transparent 2px 38px), linear-gradient(180deg,#d8ab72,var(--desk)); }
+  [hidden] { display:none !important; }
+
+  .hud { position:absolute; top:max(10px, env(safe-area-inset-top)); left:12px; right:12px; display:flex; justify-content:space-between; align-items:center; font-weight:900; z-index:3; }
+  .hud .box { background:rgba(255,253,246,.92); border-radius:14px; padding:6px 12px; box-shadow:0 3px 0 rgba(0,0,0,.15); min-width:90px; }
+  .hud small { display:block; font-size:10px; letter-spacing:.15em; opacity:.6; }
+  .hud b { font-size:24px; font-variant-numeric:tabular-nums; }
+  #time.low b { color:var(--red); }
+  #combo { text-align:center; min-width:0; flex:1; color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.35); font-size:18px; opacity:0; transition:opacity .2s; }
+  #combo.on { opacity:1; }
+
+  .rules { position:absolute; top:calc(max(10px, env(safe-area-inset-top)) + 62px); left:12px; right:12px; z-index:2;
+    background:var(--note); border-radius:4px 4px 14px 4px; padding:8px 12px; font-size:12.5px; line-height:1.55;
+    box-shadow:0 4px 10px rgba(0,0,0,.18); transform:rotate(-.6deg); }
+  .rules h3 { margin:0 0 2px; font-size:12px; letter-spacing:.1em; opacity:.7; }
+  .rules ol { margin:0; padding-left:1.4em; }
+  .rules li.new { animation:hl 1.2s 2; }
+  @keyframes hl { 50% { background:#fff3; color:var(--red); } }
+
+  .stage { position:absolute; left:0; right:0; top:42%; transform:translateY(-36%); display:flex; justify-content:center; z-index:1; }
+  .doc { position:relative; width:min(300px, 78vw); background:var(--paper); border-radius:6px; padding:16px 18px 18px;
+    box-shadow:0 10px 24px rgba(0,0,0,.25), 0 1px 0 #e9dfc6 inset; transition:transform .22s ease, opacity .22s; touch-action:none; }
+  .doc.enter { transform:translateY(-120%) rotate(-6deg); opacity:0; }
+  .doc.goR { transform:translateX(130%) rotate(16deg); opacity:0; }
+  .doc.goL { transform:translateX(-130%) rotate(-16deg); opacity:0; }
+  .doc.bad { animation:shake .35s; }
+  @keyframes shake { 20%,60% { transform:translateX(-10px); } 40%,80% { transform:translateX(10px); } }
+  .doc .kind { font-size:20px; font-weight:900; text-align:center; letter-spacing:.3em; border-bottom:3px double var(--ink); padding-bottom:6px; margin-bottom:10px; }
+  .doc .urgent { position:absolute; top:10px; right:10px; font-size:11px; font-weight:900; color:#fff; background:var(--red); padding:2px 6px; border-radius:4px; transform:rotate(6deg); }
+  .doc table { width:100%; border-collapse:collapse; font-size:14px; }
+  .doc td { padding:5px 2px; border-bottom:1px dashed #d8ccb0; vertical-align:top; }
+  .doc td:first-child { width:4.5em; font-size:11px; opacity:.6; padding-top:7px; }
+  .doc .amt { font-size:20px; font-weight:900; font-variant-numeric:tabular-nums; }
+  .doc .seals { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
+  .seal { width:58px; text-align:center; font-size:10px; }
+  .seal .sq { height:58px; border:1.5px solid #a89a7c; display:grid; place-items:center; margin-top:2px; background:#fff; }
+  .inkan { width:42px; height:42px; border-radius:50%; border:2.5px solid var(--red); color:var(--red); display:grid; place-items:center;
+    font-weight:900; font-size:12px; line-height:1; transform:rotate(-8deg); opacity:.9; }
+  .big { position:absolute; left:50%; top:46%; width:130px; height:130px; margin:-65px 0 0 -65px; border-radius:50%; border:6px solid; display:grid; place-items:center;
+    font-size:34px; font-weight:900; transform:scale(2.2) rotate(-14deg); opacity:0; pointer-events:none; }
+  .big.show { transform:scale(1) rotate(-14deg); opacity:.85; transition:transform .12s ease-in, opacity .12s; }
+  .big.ok { color:var(--red); border-color:var(--red); }
+  .big.ng { color:var(--blue); border-color:var(--blue); font-size:28px; }
+
+  .why { position:absolute; left:16px; right:16px; bottom:calc(122px + env(safe-area-inset-bottom)); text-align:center; z-index:3; pointer-events:none;
+    color:#fff; font-weight:900; font-size:16px; text-shadow:0 2px 0 rgba(0,0,0,.5), 0 0 8px rgba(0,0,0,.4); opacity:0; transition:opacity .2s; }
+  .why.on { opacity:1; }
+  .pop { position:absolute; left:50%; top:24%; transform:translateX(-50%); color:#fff; font-weight:900; font-size:22px; text-shadow:0 2px 0 rgba(0,0,0,.4); pointer-events:none; animation:up .8s forwards; z-index:4; white-space:nowrap; }
+  @keyframes up { to { transform:translate(-50%,-40px); opacity:0; } }
+
+  .btns { position:absolute; left:12px; right:12px; bottom:calc(16px + env(safe-area-inset-bottom)); display:flex; gap:12px; z-index:3; }
+  .btns button { flex:1; border:0; border-radius:18px; padding:16px 6px 12px; font-size:22px; font-weight:900; color:#fff; }
+  .btns button small { display:block; font-size:11px; opacity:.85; font-weight:700; margin-top:2px; }
+  #bNg { background:var(--blue); box-shadow:0 6px 0 #1b3f86; }
+  #bOk { background:var(--red); box-shadow:0 6px 0 #8f1c16; }
+  .btns button:active { transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.3); }
+
+  .ov { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    padding:24px; text-align:center; background:rgba(60,38,16,.82); color:#fff; overflow:auto; }
+  .ov h1 { margin:0; font-size:40px; line-height:1.15; color:var(--note); text-shadow:0 4px 0 #7a4b12; }
+  .ov h1 small { display:block; font-size:14px; color:#fff; text-shadow:none; letter-spacing:.12em; margin-bottom:8px; }
+  .card { background:var(--paper); color:var(--ink); border-radius:14px; padding:14px 16px; max-width:340px; width:100%; text-align:left; font-size:14px; line-height:1.6; }
+  .card p { margin:0 0 6px; }
+  .go { border:0; border-radius:999px; background:var(--note); color:#3b2a00; font-size:22px; font-weight:900; padding:14px 48px; box-shadow:0 6px 0 #b89a17; }
+  .go:active { transform:translateY(4px); box-shadow:0 2px 0 #b89a17; }
+  .sub { background:transparent; border:2px solid rgba(255,255,255,.6); color:#fff; border-radius:999px; padding:8px 22px; font-size:14px; }
+  .ov a { color:#fff; opacity:.8; font-size:13px; }
+  #rank { font-size:30px; font-weight:900; color:var(--note); }
+  #res { font-size:16px; line-height:1.9; }
+  #res span { color:var(--note); font-size:24px; font-weight:900; }
+  .newrule { font-size:17px; font-weight:900; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="hud">
+    <div class="box" id="time"><small>のこり</small><b id="tVal">60.0</b></div>
+    <div id="combo"></div>
+    <div class="box" style="text-align:right"><small>スコア</small><b id="sVal">0</b></div>
+  </div>
+  <div class="rules" id="rules"><h3>📌 本日の決裁ルール</h3><ol id="ruleList"></ol></div>
+  <div class="stage" id="stage"></div>
+  <div class="big" id="big"></div>
+  <div class="why" id="why"></div>
+  <div class="btns">
+    <button id="bNg">差し戻し<small>← 左へ</small></button>
+    <button id="bOk">承認<small>右へ →</small></button>
+  </div>
+
+  <div class="ov" id="title">
+    <h1><small>きみは今日から決裁担当</small>決裁はんこ<br>ラッシュ</h1>
+    <div class="card">
+      <p>流れてくる書類を、付せんの<b>「本日の決裁ルール」</b>どおりに仕分けよう。</p>
+      <p>👉 OK なら<b style="color:#d8342c">承認</b>（右へスワイプ）<br>👈 ダメなら<b style="color:#2c63c9">差し戻し</b>（左へスワイプ）</p>
+      <p>制限時間は60秒。まちがえると5秒へる。ルールは途中でふえていくよ。</p>
+    </div>
+    <button class="go" id="start">出社する</button>
+    <a href="guide.html">遊び方と攻略を読む</a>
+    <a href="../../">← 開発中のりゃまさんのページへ</a>
+  </div>
+
+  <div class="ov" id="ruleOv" hidden>
+    <div style="font-size:14px;letter-spacing:.2em">📌 ルール追加</div>
+    <div class="card newrule" id="ruleText"></div>
+    <button class="go" id="ruleOk">わかった</button>
+  </div>
+
+  <div class="ov" id="over" hidden>
+    <div style="font-size:18px">定時です！おつかれさま</div>
+    <div id="rank"></div>
+    <div id="quote" style="font-size:14px;opacity:.9"></div>
+    <div id="res"></div>
+    <button class="go" id="retry">もう一日はたらく</button>
+    <a href="guide.html">遊び方と攻略を読む</a>
+    <a href="../../">← 開発中のりゃまさんのページへ</a>
+  </div>
+</div>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const LIMIT = 100000;
+const RULES = [
+  { at:0,  text:'あやしい内容の書類は差し戻し' },
+  { at:6,  text:'金額が10万円をこえたら差し戻し（きみの決裁は10万円まで）' },
+  { at:14, text:'申請者のはんこがない書類は差し戻し' },
+  { at:24, text:'ただし社長の書類は、何があってもぜんぶ承認' },
+];
+const NAMES = ['佐藤','鈴木','高橋','田中','伊藤','渡辺','山本','中村','小林','加藤','吉田','山田'];
+const POSTS = ['平社員','主任','係長','課長','部長'];
+const KINDS = {
+  keihi: { name:'経費精算書', ok:[['タクシー代',2,8],['会議のお弁当代',8,30],['文房具',1,6],['出張の新幹線代',20,60],['取引先へのおみやげ',3,15],['セミナー参加費',30,180]],
+           ng:[['私用のゴルフ代',30,120],['ペットのおやつ代',1,5],['推しのライブ遠征費',40,150],['自宅のこたつ代',30,90],['ガチャ10連',3,3]] },
+  ringi: { name:'稟議書', ok:[['新しいコピー機',150,600],['サーバーの増設',200,1500],['会議室のいす',40,250],['社員研修の実施',50,400]],
+           ng:[['社長室にサウナ',800,3000],['屋上にプール',1000,5000],['会議を全部カラオケで',60,300],['会社の金庫で宝くじ',100,1000]] },
+  kyuka: { name:'休暇届', ok:[['有給休暇（1日）',0,0],['夏季休暇',0,0],['通院のため半休',0,0]],
+           ng:[['ずっと休みたい',0,0],['なんとなく1年休む',0,0]] },
+  seikyu:{ name:'請求書', ok:[['㈱あおぞら印刷',5,90],['まるまる運送㈱',10,140],['㈲ふじ清掃',8,60]],
+           ng:[['㈱ぜったい本物',50,500],['請求元：不明',20,300],['㈱あやしいコンサル',100,900]] },
+};
+const KEYS = Object.keys(KINDS);
+const RANKS = [[0,'見習いのまま','「まずは書類の向きからね」'],[2000,'係長に昇進','「判断が早くなってきたね」'],[5000,'課長に昇進','「君に任せれば安心だ」'],
+  [9000,'部長に昇進','「はんこを持つ手が美しい」'],[14000,'役員に大抜擢','「君のはんこは会社の宝だ」'],[20000,'伝説のはんこ職人','「…わたしの席、ゆずろうか？」']];
+
+let state = 'title', time = 60, score = 0, combo = 0, maxCombo = 0, done = 0, right = 0, wrong = 0, rules = 1;
+let cur = null, curEl = null, shownAt = 0, last = 0, busy = false;
+let best = 0; try { best = +localStorage.getItem('hanko_best') || 0; } catch(e){}
+
+/* sound */
+let ac = null;
+function tone(f, d = .1, type = 'square', v = .05, slide = 0, delay = 0){
+  if (!ac) return;
+  try { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + delay;
+    o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + d + .02); } catch(e){}
+}
+const R = a => a[Math.floor(Math.random() * a.length)];
+const yen = n => n.toLocaleString() + '円';
+
+function makeDoc(){
+  const r = rules;
+  const k = R(KEYS), K = KINDS[k];
+  const president = r >= 4 && Math.random() < .14;
+  const d = { k, kind:K.name, who: president ? '社長' : R(NAMES), post: president ? '' : R(POSTS), president, stamped:true, sus:false, amt:0, urgent: Math.random() < .2 };
+  // choose what (if anything) is wrong with it
+  const faults = ['sus'];
+  if (r >= 2 && k !== 'kyuka') faults.push('over');
+  if (r >= 3) faults.push('nostamp');
+  const bad = Math.random() < (president ? .7 : .45);
+  const fault = bad ? R(faults) : null;
+  const pick = fault === 'sus' ? R(K.ng) : R(K.ok);
+  d.what = pick[0];
+  d.sus = fault === 'sus';
+  if (k !== 'kyuka'){
+    let lo = pick[1], hi = pick[2];
+    if (r >= 2){ if (fault === 'over') lo = Math.max(lo, 11), hi = Math.max(hi, 40); else if (!d.sus) hi = Math.min(hi, 10), lo = Math.min(lo, hi); }
+    let a = (lo + Math.random() * (hi - lo)) * 10000;
+    a = a >= 100000 ? Math.round(a / 1000) * 1000 : Math.round(a / 10) * 10;
+    if (fault === 'over' && a <= LIMIT) a = LIMIT + 1000 * (1 + Math.floor(Math.random() * 30));
+    if (r >= 2 && fault !== 'over' && !d.sus && a > LIMIT) a = LIMIT - 10 * Math.floor(Math.random() * 3000);
+    if (Math.random() < .08 && r >= 2 && fault !== 'over' && !d.sus) a = LIMIT;   // exactly the limit is fine
+    d.amt = Math.max(100, a);
+  }
+  if (fault === 'nostamp') d.stamped = false;
+  return d;
+}
+// the correct answer and, if it should be rejected, why
+function judge(d){
+  if (rules >= 4 && d.president) return [true, '社長の書類は、ぜんぶ承認！'];
+  if (d.sus) return [false, 'あやしい内容だよ！'];
+  if (rules >= 2 && d.amt > LIMIT) return [false, '10万円をこえてるよ！'];
+  if (rules >= 3 && !d.stamped) return [false, '申請者のはんこがないよ！'];
+  return [true, 'ルール違反はなかったよ'];
+}
+
+function render(d){
+  const el = document.createElement('div');
+  el.className = 'doc enter';
+  const seal = d.stamped ? `<div class="inkan">${d.who === '社長' ? '社長' : d.who}</div>` : '';
+  el.innerHTML = `${d.urgent ? '<div class="urgent">至急</div>' : ''}<div class="kind">${d.kind}</div>
+    <table><tr><td>申請者</td><td>${d.post ? d.post + '　' : ''}${d.who}${d.president ? ' 👑' : ''}</td></tr>
+    <tr><td>${d.k === 'kyuka' ? '内容' : d.k === 'seikyu' ? '請求元' : '件名'}</td><td>${d.what}</td></tr>
+    ${d.k === 'kyuka' ? '' : `<tr><td>金額</td><td class="amt">${yen(d.amt)}</td></tr>`}</table>
+    <div class="seals"><div class="seal">申請者印<div class="sq">${seal}</div></div><div class="seal">決裁<div class="sq"></div></div></div>`;
+  return el;
+}
+
+function next(){
+  cur = makeDoc(); curEl = render(cur);
+  $('stage').innerHTML = ''; $('stage').appendChild(curEl);
+  requestAnimationFrame(() => requestAnimationFrame(() => curEl.classList.remove('enter')));
+  shownAt = performance.now(); busy = false;
+  bindSwipe(curEl);
+}
+
+function decide(approve){
+  if (state !== 'play' || busy || !cur) return;
+  busy = true;
+  const [want, why] = judge(cur);
+  const ok = approve === want;
+  const big = $('big');
+  big.className = 'big ' + (approve ? 'ok' : 'ng'); big.textContent = approve ? '承認' : '差戻';
+  requestAnimationFrame(() => big.classList.add('show'));
+  if (approve) curEl.querySelectorAll('.sq')[1].innerHTML = '<div class="inkan">決裁</div>';
+  tone(approve ? 180 : 140, .08, 'triangle', .12);
+  done++;
+  if (ok){
+    right++; combo++; maxCombo = Math.max(maxCombo, combo);
+    const fast = performance.now() - shownAt < 1500;
+    const mult = Math.min(3, 1 + Math.floor(combo / 5) * .5);
+    const gain = Math.round((100 + (fast ? 50 : 0)) * mult);
+    score += gain;
+    popText('+' + gain + (fast ? ' はやい！' : ''));
+    tone(660 * Math.pow(2, Math.min(combo, 12) / 12), .09, 'square', .04, 0, .05);
+    setTimeout(() => out(approve), 160);
+  } else {
+    wrong++; combo = 0; time = Math.max(0, time - 5);
+    popText('−5秒', '#ffb3b3');
+    curEl.classList.add('bad');
+    const w = $('why'); w.textContent = (approve ? '差し戻しが正解：' : '承認が正解：') + why; w.classList.add('on');
+    tone(150, .3, 'sawtooth', .07, .5);
+    try { navigator.vibrate && navigator.vibrate(80); } catch(e){}
+    setTimeout(() => { w.classList.remove('on'); out(approve); }, 900);
+  }
+  hud();
+}
+function out(approve){
+  $('big').className = 'big';
+  curEl.classList.remove('bad'); curEl.classList.add(approve ? 'goR' : 'goL');
+  const r = RULES[rules];
+  setTimeout(() => {
+    if (state !== 'play') return;
+    if (r && right >= r.at){ rules++; showRule(); } else next();
+  }, 200);
+}
+function showRule(){
+  state = 'pause';
+  $('ruleText').textContent = RULES[rules - 1].text;
+  drawRules(true);
+  $('ruleOv').hidden = false;
+  [523, 659, 784].forEach((f, i) => tone(f, .12, 'square', .05, 0, i * .08));
+}
+$('ruleOk').onclick = () => { $('ruleOv').hidden = true; state = 'play'; last = performance.now(); next(); };
+
+function drawRules(flash){
+  $('ruleList').innerHTML = RULES.slice(0, rules).map((r, i) => `<li class="${flash && i === rules - 1 ? 'new' : ''}">${r.text}</li>`).join('');
+}
+function popText(t, col){
+  const p = document.createElement('div'); p.className = 'pop'; p.textContent = t; if (col) p.style.color = col;
+  $('wrap').appendChild(p); setTimeout(() => p.remove(), 800);
+}
+function hud(){
+  $('sVal').textContent = score.toLocaleString();
+  $('tVal').textContent = time.toFixed(1);
+  $('time').classList.toggle('low', time <= 10);
+  const c = $('combo'); c.textContent = combo >= 3 ? combo + ' コンボ ×' + Math.min(3, 1 + Math.floor(combo / 5) * .5).toFixed(1) : ''; c.classList.toggle('on', combo >= 3);
+}
+
+function loop(t){
+  requestAnimationFrame(loop);
+  if (state !== 'play'){ last = t; return; }
+  const dt = Math.min(.1, (t - last) / 1000); last = t;
+  const before = Math.ceil(time);
+  time -= dt;
+  if (Math.ceil(time) < before && time <= 10 && time > 0) tone(880, .05, 'sine', .05);
+  if (time <= 0){ time = 0; end(); }
+  hud();
+}
+requestAnimationFrame(loop);
+
+function start(){
+  if (!ac){ try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  state = 'play'; time = 60; score = 0; combo = 0; maxCombo = 0; done = 0; right = 0; wrong = 0; rules = 1; last = performance.now();
+  $('title').hidden = true; $('over').hidden = true;
+  drawRules(false); hud(); next();
+}
+function end(){
+  state = 'over';
+  let r = RANKS[0]; for (const x of RANKS) if (score >= x[0]) r = x;
+  const nb = score > best; if (nb){ best = score; try { localStorage.setItem('hanko_best', String(best)); } catch(e){} }
+  $('rank').textContent = r[1]; $('quote').textContent = '社長 ' + r[2];
+  const acc = done ? Math.round(right / done * 100) : 0;
+  $('res').innerHTML = `スコア <span>${score.toLocaleString()}</span>${nb ? ' 🎉NEW' : ''}<br>さばいた書類 <span>${done}</span>枚　正解率 <span>${acc}</span>%<br>最大コンボ <span>${maxCombo}</span>　ベスト ${best.toLocaleString()}`;
+  $('over').hidden = false;
+  [784, 659, 523, 659, 784].forEach((f, i) => tone(f, .12, 'square', .045, 0, i * .09));
+}
+$('start').onclick = start; $('retry').onclick = start;
+$('bOk').onclick = () => decide(true); $('bNg').onclick = () => decide(false);
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') decide(true);
+  else if (e.key === 'ArrowLeft') decide(false);
+  else if ((e.key === 'Enter' || e.key === ' ') && state !== 'play'){
+    e.preventDefault();
+    if (!$('ruleOv').hidden) $('ruleOk').click(); else if (state === 'title' || state === 'over') start();
+  }
+});
+
+function bindSwipe(el){
+  let x0 = null, id = null;
+  el.addEventListener('pointerdown', e => { if (busy) return; x0 = e.clientX; id = e.pointerId; el.setPointerCapture(id); el.style.transition = 'none'; });
+  el.addEventListener('pointermove', e => { if (x0 === null) return; const dx = e.clientX - x0; el.style.transform = `translateX(${dx}px) rotate(${dx / 20}deg)`; });
+  const up = e => {
+    if (x0 === null) return;
+    const dx = e.clientX - x0; x0 = null; el.style.transition = ''; el.style.transform = '';
+    if (Math.abs(dx) > 60) decide(dx > 0);
+  };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+}
+})();
+</script>
+</body>
+</html>

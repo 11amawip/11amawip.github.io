@@ -289,7 +289,7 @@ a { color: inherit; }
   color: var(--navy); background: var(--yellow); padding: 4px 10px; border-radius: 6px; transform: rotate(-2deg);
 }
 .play > p { color: var(--muted); margin: 0 0 clamp(24px, 4vw, 40px); font-weight: 600; }
-.play__grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: clamp(16px, 3vw, 32px); }
+.play__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: clamp(16px, 3vw, 32px); }
 .pcard {
   --accent: var(--sky);
   display: flex; flex-direction: column; border-radius: 28px; overflow: hidden; text-decoration: none;
@@ -310,6 +310,7 @@ a { color: inherit; }
 }
 .pcard--settai { --accent: #9BE15D; }
 .pcard--anko   { --accent: #7FF3FF; }
+.pcard--hanko  { --accent: #FFE97A; }
 .cta-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
 .cta-row .cta { margin-top: 0; }
 .cta--play { background: var(--yellow); }
