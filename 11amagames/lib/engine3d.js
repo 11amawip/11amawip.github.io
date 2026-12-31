@@ -11,7 +11,7 @@ const mat=(col,o={})=>{const m=new THREE.MeshStandardMaterial({color:col,roughne
 function M3(p,g,m,x=0,y=0,z=0,sh=1){const q=new THREE.Mesh(g,typeof m==='string'?mat(m):m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=!!sh;p.add(q);return q}
 const box=(a,b,d)=>new THREE.BoxGeometry(a,b,d),ball=(r,n=20)=>new THREE.SphereGeometry(r,n,Math.ceil(n*.7)),cyl=(a,b,h,n=20)=>new THREE.CylinderGeometry(a,b,h,n);
 // 登録。ライブラリが来ていないときは、その旨を出す
-const add3=(n,t,how,why,mk)=>add(n,t,6,how,why,G=>{if(!self.THREE)return{u(){},d(){bg('#2b1138');T('3Dを読みこんでいます…',180,240,17,'#fff')}};try{return mk(G)}catch(e){console.error(e);return{u(){},d(){bg('#2b1138');wrap('この端末では3Dを表示できませんでした',180,240,280,17,'#fff')}}}});
+const add3=(n,t,how,why,mk)=>add(n,t,6,how,why,G=>{if(!self.THREE)return{u(){},d(){bg('#2b1138');T('3Dを読み込んでいます…',180,240,17,'#fff')}};try{return mk(G)}catch(e){console.error(e);return{u(){},d(){bg('#2b1138');wrap('この端末では3Dを表示できませんでした',180,240,280,17,'#fff')}}}});
 
 // ---- 3Dゲーム共通の部品 ----
 const V3=(x,y,z)=>new THREE.Vector3(x,y,z),grp=(p,x=0,y=0,z=0)=>{const g=new THREE.Group();g.position.set(x,y,z);p.add(g);return g},glow=(col,k=1)=>mat(col,{emissive:col,emissiveIntensity:k});
