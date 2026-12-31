@@ -1,0 +1,4 @@
+/11amagames/hitsuji/snd/*
+  Cache-Control: public, max-age=604800
+/img/*
+  Cache-Control: public, max-age=86400
