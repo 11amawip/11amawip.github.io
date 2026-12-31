@@ -1,4 +1,4 @@
-SF.bleat='snd/bleat.mp3';SF.miss='snd/miss.mp3';SF.bgm='snd/bgm.mp3';
+SF.bleat='snd/bleat.mp3';SF.miss='snd/miss.mp3';for(let i=1;i<6;i++)SF['kid'+i]='snd/kid'+i+'.mp3';SF.bgm='snd/bgm.mp3';
 // 羊、仕分けます：細い通路を一列で走ってくる羊を、指についてくる柵で子ども（左）と大人（右）に分ける
 add3(64,'羊仕分けゲーム','指を滑らせて柵を動かす。子どもは左、大人は右へ。並んで来たら柵を真ん中に。青いはちまきの羊は真ん中で押さえると下がる','「見ていて気持ちいい作業」型：実在の仕分けゲートをリズムで遊ぶ',G=>{
  const V=S3('#bfe3f5',{fov:52,fog:[30,75],amb:.62,sunp:1.25,down:'#9a8a6a',sun:[6,11,5],area:10,sunc:'#fff0d2',hq:1});const{s,cam}=V;cam.position.set(.2,5.7,6.1);cam.lookAt(.06,.55,-1.75);V.sun.target.position.set(0,0,-3);
@@ -49,7 +49,7 @@ add3(64,'羊仕分けゲーム','指を滑らせて柵を動かす。子ども�
   V.sun.intensity=1.25*(1-wet*.7);V.hemi.intensity=.62*(1-wet*.2)};let sto=1;
  // ---- 進行 ----
  const P=pts3(s,90,.075,7,0),ST=[[0,'子どもは左、大人は右'],[10,'毛を刈ったばかりの大人'],[20,'子どもが大人に隠れてる！'],[34,'金の羊が現れる！'],[42,'雨だ！ 奥が見えにくい'],[60,'大きく育った子ども'],[105,'ここからは、速さの勝負']];
- let q=[],out=[],pen=[],dir=-1,ga=-.272,n=0,cb=0,best=0,hp=3,tm=0,lv=0,made=0,p=null,miss={a:0,c:0},lk='',rn=0,hit=0,wow=0,bt=0,sc=0,tg=1,bt0=-9,gm=0,tw=0;const tx=()=>-Math.sin(ga)*GL,aim=x=>{if(!G.over)tg=clamp((x-180)/72,-1,1)};
+ let q=[],out=[],pen=[],dir=-1,ga=-.272,n=0,cb=0,best=0,hp=3,tm=0,lv=0,made=0,p=null,miss={a:0,c:0},lk='',rn=0,hit=0,wow=0,bt=0,sc=0,tg=1,bt0=-9,kv=1,gm=0,tw=0;const tx=()=>-Math.sin(ga)*GL,aim=x=>{if(!G.over)tg=clamp((x-180)/72,-1,1)};
  // 1頭ごとの間隔は秒で決める
  const V0=4.8,TI=()=>.82/(1+n/62),v=()=>V0+n*.05; // 速さに上限なし
  const hue=m=>{const q=Math.random();return m===1||m===4?1:m===2||m===6?2:m===3||m===8?4:q<.22?2:q<.44?1:q<.66?4:0};
@@ -65,7 +65,7 @@ add3(64,'羊仕分けゲーム','指を滑らせて柵を動かす。子ども�
  const line=o=>{if(o.kid){const u=clamp((o.z-o.from)/(-o.from*.62),0,1),e=u*u*(3-2*u);o.g.position.set(lerp(.12,.3,e),0,o.z);o.kid.g.position.set(lerp(.14,-.52,e),0,o.z-lerp(1.2,.05,e));o.kid.g.rotation.y=-Math.sin(u*3.14)*.5}else{o.g.position.set(.12+o.x0+Math.sin(o.t*.5)*.03,0,o.z);o.g.rotation.y=Math.sin(o.t*.5)*.04}};
  while(!q.length||q[q.length-1].z>-24)add();
  const clang=()=>{G.snd(1750,.05,'square',.035,900);G.snd(260,.09,'triangle',.16,150)},flip=d=>{if(!G.over)tg=d};
- const SC=[0,2,4,7,9,12,14,16],baa=(o,v=.5,f)=>{if(!G.live||!f&&tm-bt0<.24)return false;bt0=tm;return smp('bleat',(o.kind==='a'?rnd(.78,.92):o.tr.big?rnd(1.2,1.3):rnd(1.45,1.7))*(f||1),v)},note=(o)=>{baa(o,.42);const f=(o.kind==='a'?196:392)*2**(SC[cb%8]/12);G.snd(f,.13,'triangle',.15);G.snd(o.kind==='a'?85:150,.09,'sine',.2,50)};
+ const SC=[0,2,4,7,9,12,14,16],baa=(o,v=.5)=>{if(!G.live||tm-bt0<.24)return false;bt0=tm;if(o.kind==='c'){kv=(kv+ri(0,3))%5+1;if(smp('kid'+kv,o.tr.big?rnd(.84,.9):rnd(.97,1.1),v))return true}return smp('bleat',o.kind==='a'?rnd(.78,.92):o.tr.big?rnd(1.2,1.3):rnd(1.45,1.7),v)},note=(o)=>{baa(o,.42);const f=(o.kind==='a'?196:392)*2**(SC[cb%8]/12);G.snd(f,.13,'triangle',.15);G.snd(o.kind==='a'?85:150,.09,'sine',.2,50)};
  const miss1=(o,br)=>{hp--;cb=0;miss[o.kind]++;wow=1.2;o.bad=1;G.shake(8);G.pop(o.kind==='a'?'それは大人！':'それは子ども！',180,380,'#ff5a4a',28);bt0=tm+.5;if(!(G.live&&smp('miss',o.kind==='a'?rnd(.9,.98):rnd(1.2,1.32),.85)))G.ng();if(hp<=0)G.end(n+'頭 仕分けた',rank(n,[[260,'羊が自分から並ぶ達人'],[170,'動画が100万回再生'],[105,'この道30年'],[60,'隣の牧場から依頼'],[24,'見習い'],[0,'羊に仕分けられる側']]),'最大 '+best+'頭連続。間違い：大人'+miss.a+'・子ども'+miss.c+'。',1)};
  const judge=o=>{const t=tx(),go1=(a,d)=>{a.d=d;a.w=0;out.push(a);return(a.kind==='a')===(d>0)};q.shift();if(G.over){if(o.kid)go1(o.kid,-1);go1(o,t>o.g.position.x?-1:1);return}let ok,bad=o;if(o.kid){const k=go1(o.kid,t>-.44?-1:1),a=go1(o,t<.16?1:-1);ok=k&&a;bad=a?o.kid:o;if(ok){tw++;n++;cb++;G.pop('同時仕分け！',180,372,'#8ff0ff',26);G.snd(784,.12,'triangle',.14);P.fire(V3(-.1,.8,.4),16,['#ffcf24','#fff'],3)}}else{ok=go1(o,t>o.g.position.x?-1:1);if(o.tr.gold){if(!ok){cb=0;G.pop('金の羊に逃げられた…',180,380,'#fff',24);G.snd(420,.4,'sine',.12,160);return}const up=hp<3;if(up)hp++;else n+=4;G.pop(up?'ライフ +1 ♥':'ボーナス +5頭',180,330,'#ffd84d',32);G.snd(1047,.3,'triangle',.16,2093);P.fire(V3(0,1,.4),40,['#ffd84d','#fff','#ffb300'],5)}}
   if(ok){n++;cb++;best=Math.max(best,cb);note(o);if(cb%10<(o.kid?2:1)){G.pop(cb-cb%10+'頭 連続！',180,o.kid?404:400,'#ffcf24',28);G.ok()}}else miss1(bad)};
