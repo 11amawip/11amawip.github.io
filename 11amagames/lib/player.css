@@ -14,3 +14,6 @@ body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color
 #ov .r>*{flex:1;min-height:50px;display:grid;place-items:center;border:0;border-radius:25px;font:inherit;font-weight:900;background:#e6eef9;color:inherit;text-decoration:none;cursor:pointer}
 #ov .r .m{background:#ffd84d;color:#10294f}#ov .r .q{background:none;min-height:44px;font-size:15px;text-decoration:underline;text-underline-offset:4px}
 :focus-visible{outline:4px solid #1f8fff;outline-offset:2px}
+#ov .rule{font-size:21px;font-weight:900;line-height:1.4;margin-top:8px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 4px}.vs figure{margin:0;border-radius:18px;background:#dff0c8;padding:0 0 10px;overflow:hidden}.vs figure+figure{background:#ffe9b8}
+.vs img{display:block;width:auto;height:128px;margin:0 auto}.vs figcaption{font-weight:900;font-size:17px;line-height:1.2}

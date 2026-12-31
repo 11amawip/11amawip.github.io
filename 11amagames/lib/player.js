@@ -8,7 +8,7 @@ function fit(){const r=$('st').getBoundingClientRect(),d=Math.min(3,devicePixelR
 const aub=()=>o.auto?'<div class="r"><button class="q" data-a="au">自動プレイで見る</button></div>':'';
 function boot(){G=mkG(true);o=cur.mk(G);run=false}
 function card(h){ov.innerHTML=h;ov.classList.add('on')}
-function intro(){boot();const b=load();card(`<h1>${esc(cur.t)}</h1><p>${esc(document.body.dataset.how)}</p>${b?`<p class="best">じこベスト ${b}${document.body.dataset.unit}</p>`:''}<div class="r"><button class="m" data-a="go">はじめる</button></div>${aub()}`)}
+function intro(){boot();const b=load();card(`<h1>${esc(cur.t)}</h1>${$('how')?$('how').innerHTML:`<p>${esc(document.body.dataset.how)}</p>`}${b?`<p class="best">じこベスト ${b}${document.body.dataset.unit}</p>`:''}<div class="r"><button class="m" data-a="go">はじめる</button></div>${aub()}`)}
 function start(a){au=wasAu=!!a;try{AC=AC||new(self.AudioContext||webkitAudioContext)();AC.resume();loadSmp()}catch{}ov.classList.remove('on');run=true;G.t=0}
 function result(){const r=G.res,n=parseInt(String(r.v).replace(/,/g,'').match(/\d+/)||0);run=false;let nb='';if(!wasAu){const b=load();if(n>b){save(n);nb='<p class="best">じこベスト更新！</p>'}else nb=`<p class="best">じこベスト ${b}${document.body.dataset.unit}</p>`}
  const url=document.querySelector('link[rel=canonical]').href,tx=`【${cur.t}】\n${r.v}\n判定：${r.r}\n#11amagames`;
